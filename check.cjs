@@ -84,3 +84,23 @@ for (const opening of m.panes) {
   assert.equal(new Set(panels.map((p) => p.children[1].geometry.uuid)).size, 1);
 }
 console.log("35 unique devices, 9 matching curtain sets");
+const find = (name) => m.ground.getObjectByName(name);
+for (const name of [
+  "Room door",
+  "Under-stair door",
+  "Living TV",
+  "Window ship",
+  "Glass coffee table",
+  "Indoor hammock",
+])
+  assert(find(name), name);
+assert.equal(find("Under-stair door").rotation.y, 0);
+assert(Math.abs(find("Room door").rotation.y) > 1);
+for (const side of ["Dining", "Stair"]) {
+  const rig = find(side + " terrace hammock");
+  assert.equal(
+    rig.children.filter((o) => o.geometry?.type === "TorusGeometry").length,
+    2,
+  );
+  assert(!rig.children.some((o) => o.geometry?.type === "BoxGeometry"));
+}

@@ -1,3 +1,4 @@
+import { details } from "./details.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 // Metres. +Y up, +Z towards entrance, +X towards stairs.
@@ -403,36 +404,74 @@ export function createHouse() {
       box(0, 0.87, -0.24, 0.49, 0.09, 0.05, col, 0.025);
     });
   }
-  function hammock(x, z, a) {
-    group("Hammock", x, z, a, () => {
-      shadow(0, 0, 2.9, 0.8);
-      for (let s of [-1, 1]) {
-        box(0.88 * s, 0.055, 0, 0.12, 0.11, 0.96, wood);
-        line([0.78 * s, 0.08, 0], [1.6 * s, 1.26, 0], 0.05, wood);
-      }
-      box(0, 0.11, 0, 1.65, 0.12, 0.1, wood);
-      let pts = [];
-      for (let i = 0; i <= 32; i++)
-        for (let j = 0; j <= 12; j++) {
-          let u = i / 16 - 1,
-            v = j / 6 - 1;
-          pts.push(
-            1.58 * u,
-            0.38 + 0.84 * u * u + 0.24 * v * v * (1 - u * u),
-            v * 0.48 * (1 - u * u),
-          );
+  function hammock(x, z, a, span = 0) {
+    group(
+      span
+        ? x < 0
+          ? "Dining terrace hammock"
+          : "Stair terrace hammock"
+        : "Indoor hammock",
+      x,
+      z,
+      a,
+      () => {
+        shadow(0, 0, span * 0.79 || 2.9, 0.8);
+        if (span) {
+          for (const side of [-1, 1]) {
+            let anchor = [(side * span) / 2, 1.76, 0];
+            mesh(new T.TorusGeometry(0.047, 0.011, 6, 16), steel, ...anchor);
+            for (let j = -4; j <= 4; j++)
+              line(anchor, [side * span * 0.39, 1.27, j * 0.017], 0.006, blue);
+            for (let j = -10; j < 10; j++) {
+              const curve = new T.CatmullRomCurve3(
+                [0, 0.5, 1].map((t) => {
+                  const u = (j + t) / 10;
+                  return new T.Vector3(
+                    span * 0.39 * u,
+                    0.67 + 0.6 * u * u - (t === 0.5 ? 0.12 : 0),
+                    side * 0.48 * (1 - 0.86 * u * u),
+                  );
+                }),
+              );
+              mesh(
+                new T.TubeGeometry(curve, 6, 0.008, 5, false),
+                blue,
+                0,
+                0,
+                0,
+              );
+            }
+          }
+        } else {
+          for (let s of [-1, 1]) {
+            box(0.88 * s, 0.055, 0, 0.12, 0.11, 0.96, wood);
+            line([0.78 * s, 0.08, 0], [1.6 * s, 1.26, 0], 0.05, wood);
+          }
+          box(0, 0.11, 0, 1.65, 0.12, 0.1, wood);
         }
-      let geo = new T.PlaneGeometry(1, 1, 12, 32);
-      geo.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
-      geo.computeVertexNormals();
-      mesh(
-        geo,
-        new T.MeshStandardMaterial({ color: blue, side: T.DoubleSide }),
-        0,
-        0,
-        0,
-      );
-    });
+        let pts = [];
+        for (let i = 0; i <= 32; i++)
+          for (let j = 0; j <= 12; j++) {
+            let u = i / 16 - 1,
+              v = j / 6 - 1;
+            pts.push(
+              (span * 0.39 || 1.58) * u,
+              (span ? 0.43 : 0.38) + 0.84 * u * u + 0.24 * v * v * (1 - u * u),
+              v * 0.48 * (1 - (span ? 0.86 : 1) * u * u),
+            );
+          }
+        let geo = new T.PlaneGeometry(1, 1, 12, 32);
+        geo.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
+        geo.computeVertexNormals();
+        mesh(
+          geo,
+          new T.MeshStandardMaterial({ color: blue, side: T.DoubleSide }),
+          0,
+          0,
+          0,
+        );
+      },
+    );
   }
   function tv(w) {
     box(0, 1.54, 0.13, w, w * 0.56, 0.078, black, 0.025);
@@ -448,6 +487,23 @@ export function createHouse() {
     terrace: [tw, td],
     rise: H,
   } = sizes;
+  const detail = details({
+    box,
+    mesh,
+    line,
+    cyl,
+    group,
+    shadow,
+    texture,
+    seat,
+    glass,
+    wood,
+    pale,
+    white,
+    steel,
+    black,
+    blue,
+  });
   slab(0, -0.5, W, D);
   slab(-5 + K / 2, 3 + L / 2, K, L);
   slab(0, -4 - td / 2, tw, td);
@@ -456,13 +512,35 @@ export function createHouse() {
   wall(-5, -0.5, R, 7, 2.95, () => {}, [
     ["Dining window", 0.94, 3.42, 0.73, 2.48, 3, 0, 0.96],
   ]);
-  wall(5, -0.5, -R, 7, 5.9, () => {}, [
-    ["Stair window", -1.53, 1.82, 1.94, 4.96, 1, 3.43, 0.97],
-  ]);
-  group("", 5, 1.15, -R, () => tv(1.95));
-  wall(2.18, 3, pi, 5.65, 2.95, () => ac(1.8), [
-    ["passage", -1.1, 0.88, 0, 2.18],
-  ]);
+  wall(
+    5,
+    -0.5,
+    -R,
+    7,
+    5.9,
+    () => {
+      group("", -1.53, 0, 0, detail.ship, 1.94);
+      group("", 0.54, 0, 0, () => detail.door(false));
+    },
+    [
+      ["Stair window", -1.53, 1.82, 1.94, 4.96, 1, 3.43, 0.97],
+      ["passage", 0.54, 0.83, 0, 2.02],
+    ],
+  );
+  group("", 5, 1.45, -R, detail.tvWall);
+  wall(
+    2.18,
+    3,
+    pi,
+    5.65,
+    2.95,
+    () => {
+      ac(2.24);
+      group("", 1.54, 0, 0, () => detail.door(true));
+      detail.art();
+    },
+    [["passage", 1.54, 0.96, 0, 2.18]],
+  );
   wall(0, -4, 0, 10, 2.95, () => {}, [
     ["Terrace doors", -0.96, 6.08, 0, 2.6, 5],
   ]);
@@ -567,14 +645,7 @@ export function createHouse() {
       chair(0, s * (d / 2 + 0.28), s > 0 ? pi : 0);
     }
   });
-  group("Living room", 2.65, 1.28, 0, () => {
-    seat(-1.3, 0, R, blue, wood, 3);
-    seat(0.32, -1.54, 0, red, black);
-    seat(0.65, 1.13, pi, red, black);
-    shadow(0, 0, 0.88, 1.62);
-    legs(0.6, 1.27, 0.38, wood);
-    box(0, 0.41, 0, 0.77, 0.07, 1.46, pale, 0.02);
-  });
+  group("Living room", 2.65, 1.28, 0, detail.living);
   hammock(0.28, -3.13, -0.08);
   group("Round table", 2.67, -1.78, 0, () => {
     shadow(0, 0, 1.4, 1.4);
@@ -595,7 +666,9 @@ export function createHouse() {
     shadow(-0.21, 0, 1.3, 0.7);
     for (let x of [-4.25, 4.25]) {
       box(x, 1.4, -1.46, 0.35, 2.8, 0.37, pale);
-      hammock(x, -0.02, R);
+      const hookX = x < 0 ? -4.48 : 2.31,
+        dx = x - hookX;
+      hammock((x + hookX) / 2, 0.14, Math.atan2(2.8, dx), Math.hypot(dx, 2.8));
       box(x + 0.2, 1.48, -1.46, 0.04, 0.83, 0.31, quilt);
     }
     for (let j of [-1, 0, 1])
@@ -607,17 +680,17 @@ export function createHouse() {
       );
     line([2.67, 1.05, -0.18], [2.67, 1.57, -0.89], 0.103, black);
   });
-  group("Stairs", 4.39, -2.86, 0, () => {
+  group("Stairs", 4.39, -3.36, 0, () => {
     for (let i = 0; i < 17; i++) {
       let h = (H * (i + 1)) / 17;
-      box(0, h - 0.057, i * 0.278, 1.18, 0.114, 0.28, oak);
+      box(0, h - 0.057, i * 0.308, 1.18, 0.114, 0.31, oak);
     }
     division(() => {
       for (let i = 0; i <= 4; i++)
-        cyl(-0.55, 0.64 + (H * i) / 4, (4.73 * i) / 4, 0.025, 1.04, steel);
-      line([-0.55, 1.14, 0], [-0.55, H + 1.14, 4.73], 0.034, steel);
-      box(-0.55, H / 2 + 0.63, 2.365, 0.016, 0.92, 5.65, glass).rotation.x =
-        -Math.atan(H / 4.73);
+        cyl(-0.55, 0.64 + (H * i) / 4, (5.24 * i) / 4, 0.025, 1.04, steel);
+      line([-0.55, 1.14, 0], [-0.55, H + 1.14, 5.24], 0.034, steel);
+      box(-0.55, H / 2 + 0.63, 2.62, 0.016, 0.92, 6.09, glass).rotation.x =
+        -Math.atan(H / 5.24);
     });
   });
   root = upper;

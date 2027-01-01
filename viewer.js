@@ -66,7 +66,7 @@ const views = [
   ["Overview", 0, 0, 0.65, 0.65, 16, 17, "10 m wide · Ground floor"],
   ["Kitchen", 0, -2.83, 0.75, 5, 6.7, 6.7, "4.35 × 4.10 m"],
   ["Dining", 0, -3.1, 0.65, 0.05, 6.6, 5.8, "Table · 1.12 × 4.25 m"],
-  ["Living", 0, 2.8, 0.75, 1, 5.6, 6.2, "Double-height space"],
+  ["Living", 0, 3.05, 1.1, 0.85, 5.6, 6.6, "Double-height space"],
   ["Terrace", 0, 0, 0.55, -5.65, 6, 12, "10 × 3.30 m"],
   ["Stairs", 0, 4, 1.42, -0.3, 6.9, 7, "17 steps · 3.10 m rise"],
   ["Lifebuoy", 1, 2.64, 3.8, 5, 6.7, 6.7, "Bedroom · 4.90 × 4.10 m"],
@@ -186,13 +186,41 @@ function go(v, instant = false, plan = false) {
       : name === "Stairs"
         ? [-1.4, 0.88, -0.65]
         : name === "Living"
-          ? [-0.85, 1.15, -1]
+          ? [-1.25, 0.47, -0.64]
           : name === "Kitchen"
             ? [-0.36, 1.65, -1]
             : name === "Both floors"
               ? [0.48, 0.76, -1]
               : [0.48, 1.34, -1]),
   ).normalize();
+  if (
+    !plan &&
+    ["Living TV", "Under-stair door", "Room door", "Window ship"].includes(name)
+  ) {
+    mode.value = "Auto";
+    direction.set(-1, 0.24, -0.2).normalize();
+    if (name === "Room door") {
+      direction.set(-0.32, 0.32, -1).normalize();
+      x = 0.64;
+      z = 3;
+      y = 1.14;
+    }
+    if (name === "Under-stair door") {
+      z = 0.04;
+      y = 1.03;
+    }
+    if (name === "Living TV") {
+      direction.set(-1, 0.13, 0.26).normalize();
+      y = 1.35;
+      w = 3.5;
+      h = 3;
+    }
+    if (name === "Window ship") {
+      y = 2.45;
+      w = 2.6;
+      h = 2.1;
+    }
+  }
   if (opening && !plan)
     direction
       .set(0, 0, -1)
@@ -315,6 +343,7 @@ function search() {
         v[7] +
         ({
           Living: " sofa couch tv",
+          "Window ship": " boat sailboat stairs",
           Kitchen: " cabinets stove",
           Refrigerator: " fridge",
           "Upper floor": " hallway",
