@@ -3,14 +3,23 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1,viewport-fit=cover"
-  /><title>Guasacasa · House explorer</title>
+  /><title>Guasacasa</title>
   <style>
     * {
       box-sizing: border-box;
     }
     body {
+      --glow: #fff0d8;
+      --mid: #d3e6f3;
+      --edge: #a3c8e4;
       margin: 0;
-      background: radial-gradient(ellipse at center, #fcfbf7, #e8e8e4);
+      height: 100vh;
+      background: radial-gradient(
+        ellipse 85% 80% at 50% 48%,
+        var(--glow),
+        var(--mid) 52%,
+        var(--edge) 115%
+      );
       font: 14px system-ui;
       color: #183043;
       overflow: hidden;
@@ -19,49 +28,27 @@
       display: block;
       touch-action: none;
     }
-    header,
-    nav,
-    aside,
-    footer,
-    #rooms,
-    .brand,
+    [hidden] {
+      display: none !important;
+    }
     button {
       display: flex;
       align-items: center;
-    }
-    header,
-    footer,
-    aside,
-    nav,
-    #rooms {
-      position: fixed;
-    }
-    header {
-      top: 25px;
-      left: 3%;
-      right: 3%;
-      justify-content: space-between;
-      pointer-events: none;
-    }
-    button,
-    input {
+      justify-content: center;
+      gap: 8px;
       font: inherit;
+      font-weight: 550;
       color: inherit;
       border: 0;
       background: transparent;
       outline-offset: 3px;
-    }
-    button {
       cursor: pointer;
-      gap: 8px;
-      justify-content: center;
       white-space: nowrap;
       padding: 12px 16px;
       border-radius: 13px;
-      font-weight: 550;
     }
     button:hover {
-      background: #edf2f4;
+      background: #18304314;
     }
     button.on {
       background: #183c53;
@@ -76,216 +63,78 @@
       stroke-linecap: round;
       stroke-linejoin: round;
     }
-    .brand {
-      gap: 12px;
+    h1 {
+      position: fixed;
+      top: 22px;
+      left: 24px;
+      margin: 0;
       font: 600 24px Georgia;
+      pointer-events: none;
     }
-    .brand svg {
-      width: 40px;
-      height: 40px;
-      color: #176686;
-    }
-    small {
-      display: block;
-      font: 600 10px system-ui;
-      letter-spacing: 2px;
-      color: #647783;
-      margin-top: 4px;
+    .night h1,
+    .night #gear {
+      color: #f4f0e8;
     }
     .panel {
-      border: 1px solid #ffffffb0;
-      background: #ffffffed;
-      box-shadow:
-        0 4px 18px #25354410,
-        0 1px 3px #2535440b;
+      position: fixed;
+      background: #ffffffe0;
+      box-shadow: 0 4px 18px #25354418;
       border-radius: 17px;
       padding: 5px;
     }
-    nav,
+    #gear {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      opacity: 0.65;
+    }
+    #gear:hover,
+    #gear[aria-expanded="true"] {
+      opacity: 1;
+    }
+    #settings {
+      top: 64px;
+      right: 14px;
+      padding: 14px;
+      z-index: 4;
+    }
+    #settings span {
+      display: block;
+      font-size: 12px;
+      color: #546774;
+      margin: 0 0 6px 4px;
+    }
+    #settings div {
+      display: flex;
+      gap: 2px;
+    }
+    #floors {
+      margin-bottom: 14px;
+    }
+    #settings button {
+      flex: 1;
+      padding: 9px 12px;
+      font-size: 13px;
+      border-radius: 9px;
+    }
     #rooms {
+      display: flex;
       left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom));
       transform: translateX(-50%);
       max-width: 95%;
       overflow: auto;
       scrollbar-width: none;
     }
-    nav {
-      top: 24px;
-    }
-    #rooms {
-      bottom: 45px;
-    }
-    aside {
-      right: 3%;
-      top: 50%;
-      transform: translateY(-50%);
-      flex-direction: column;
-    }
-    aside button {
-      padding: 12px;
-    }
-    aside hr {
-      width: 70%;
-      border: 0;
-      border-top: 1px solid #ddd;
-    }
-    footer {
-      bottom: 14px;
-      left: 0;
-      right: 0;
-      justify-content: center;
-      font-size: 12px;
-      color: #546774;
-      gap: 12px;
-    }
-    #search {
-      pointer-events: auto;
-      position: relative;
-      width: 206px;
-    }
-    #search label {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 9px;
-    }
-    input {
-      min-width: 0;
-      width: 100%;
-    }
-    #results {
-      position: absolute;
-      top: 54px;
-      right: 0;
-      max-height: 54vh;
-      overflow: auto;
-      width: 222px;
-    }
-    #results:empty {
-      display: none;
-    }
-    #results button {
-      width: 100%;
-      justify-content: start;
-    }
-    #caption {
-      background: #ffffffcf;
-      padding: 9px 14px;
-      border-radius: 13px;
-      position: fixed;
-      left: 3%;
-      bottom: 125px;
-      font: 22px Georgia;
-      pointer-events: none;
-    }
-    #caption span {
-      display: block;
-      font: 12px system-ui;
-      margin-top: 6px;
-      color: #546774;
-    }
-    @media (max-width: 890px) {
-      header {
-        top: 12px;
-      }
-      .brand {
-        font-size: 20px;
-        gap: 6px;
-      }
-      .brand svg {
-        width: 32px;
-      }
-      small {
-        font-size: 8px;
-      }
-      nav {
-        top: 76px;
-      }
-      button {
-        font-size: 13px;
-        padding: 10px 12px;
-      }
-      #search {
-        width: 42%;
-        z-index: 5;
-      }
-      header {
-        z-index: 3;
-      }
-      aside button {
-        padding: 8px;
-      }
-      aside {
-        right: 8px;
-        top: auto;
-        bottom: 122px;
-        transform: none;
-      }
-      #caption {
-        bottom: 124px;
-        left: 5%;
-      }
-      #rooms {
-        bottom: 52px;
-      }
-      footer {
-        font-size: 11px;
-        bottom: 23px;
-      }
-      #rooms button {
-        flex-direction: column;
-        gap: 4px;
-        padding: 7px 11px;
-      }
-      #rooms svg {
-        width: 22px;
-        height: 22px;
-      }
-    }
-    #options,
     #device {
-      display: flex;
-      align-items: center;
-      position: fixed;
-      gap: 12px;
-      left: 3%;
-      top: 100px;
-      font-size: 13px;
-      padding: 9px 14px;
-      max-width: 97%;
-    }
-    #options label {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      cursor: pointer;
-      font-weight: 550;
-    }
-    #options input {
-      width: 16px;
-      height: 16px;
-      margin: 0;
-      accent-color: #176686;
-    }
-    #options select {
-      font: inherit;
-      background: #eaf1f3;
-      color: #183c53;
-      border: none;
-      border-radius: 8px;
-      padding: 6px;
-      cursor: pointer;
-    }
-    #device[hidden] {
-      display: none;
-    }
-    #device {
-      display: block;
-      top: 164px;
+      left: 24px;
+      top: 72px;
       padding: 16px;
       width: 275px;
       z-index: 3;
-      box-shadow: 0 6px 24px #142e4320;
     }
     #deviceTitle {
       font-size: 16px;
@@ -318,7 +167,7 @@
       display: flex;
       gap: 5px;
     }
-    #device #panels:empty {
+    #panels:empty {
       display: none;
     }
     #panels {
@@ -338,98 +187,43 @@
       cursor: default;
       background: #f2f3f4;
       color: #74818a;
-      opacity: 1;
-    }
-    #results button {
-      white-space: normal;
-      text-align: left;
-    }
-    #results {
-      z-index: 10;
-    }
-    header {
-      z-index: 4;
     }
     @media (max-width: 890px) {
-      #options,
+      #rooms button {
+        flex-direction: column;
+        gap: 4px;
+        padding: 7px 11px;
+        font-size: 13px;
+      }
+      #rooms svg {
+        width: 22px;
+        height: 22px;
+      }
+    }
+    @media (max-width: 890px) and (min-height: 541px) {
       #device {
         left: 50%;
         transform: translateX(-50%);
-        white-space: nowrap;
-        top: 133px;
-        font-size: 12px;
-        padding: 6px 10px;
-      }
-      #device {
         top: auto;
-        bottom: 125px;
-        white-space: normal;
+        bottom: 100px;
         width: min(310px, 94vw);
-      }
-    }
-    @media (max-height: 540px) {
-      #options {
-        left: 8px;
-        top: 66px;
-        transform: none;
-      }
-      nav {
-        top: 10px;
-      }
-      header .brand {
-        visibility: hidden;
-      }
-      #search {
-        width: 140px;
-      }
-      #device {
-        top: 115px;
-        bottom: auto;
-        left: 8px;
-        transform: none;
-      }
-    }
-    @media (max-width: 890px) {
-      body:has(#device:not([hidden])) #caption {
-        display: none;
-      }
-      #device:not([hidden]) ~ aside {
-        bottom: 305px;
       }
     }
   </style>
   <body>
-    <header>
-      <div class="brand">
-        <svg viewBox="0 0 32 32">
-          <path d="M3 16 16 5l13 11M7 13v8q4-4 9 0t9 0v-8M4 26q6-4 12 0t12 0" />
-        </svg>
-        <div>Guasacasa<small>HOUSE EXPLORER</small></div>
-      </div>
-      <div id="search" class="panel">
-        <label
-          ><svg viewBox="0 0 24 24">
-            <circle cx="10" cy="10" r="7" />
-            <path d="m15 15 6 6" /></svg
-          ><input
-            type="search"
-            placeholder="Rooms & devices…"
-            aria-label="Search rooms, fans and curtains"
-        /></label>
-        <div class="panel" id="results"></div>
-      </div>
-    </header>
-    <nav class="panel"></nav>
-    <section class="panel" id="options" aria-label="Model layers">
-      <label
-        >Walls
-        <select id="walls" aria-label="Wall height">
-          <option>Auto</option>
-          <option>Outline</option>
-          <option>Low</option>
-          <option>Full</option>
-        </select></label
-      >
+    <h1>Guasacasa</h1>
+    <button id="gear" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings">
+      <svg viewBox="0 0 24 24">
+        <path d="M4 7h9m6 0h1M4 17h1m6 0h9" />
+        <circle cx="16" cy="7" r="3" />
+        <circle cx="8" cy="17" r="3" />
+      </svg>
+    </button>
+    <section id="settings" class="panel" aria-label="Settings" hidden>
+      <span>Floors</span>
+      <div id="floors" role="group" aria-label="Floors"></div>
+      <span>Walls</span>
+      <div id="walls" role="group" aria-label="Walls"></div>
     </section>
     <section id="device" hidden class="panel" aria-labelledby="deviceTitle">
       <button id="dismiss" aria-label="Close device menu">×</button>
@@ -438,10 +232,7 @@
       <div id="panels" role="group" aria-label="Select curtain"></div>
       <div id="actions"></div>
     </section>
-    <aside class="panel"></aside>
-    <div id="caption"></div>
     <div class="panel" id="rooms"></div>
-    <footer>Tap a fan or curtain · Drag to orbit · Plan dimensions · Furniture estimated</footer>
     <script src="viewer.js"></script>
   </body>
 </html>

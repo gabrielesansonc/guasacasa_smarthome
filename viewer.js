@@ -38,8 +38,7 @@ scene.add(sun);
 let fill = new T.DirectionalLight(0xe3efff, 0.67);
 fill.position.set(5, 4, 6);
 scene.add(fill);
-let floor = 0,
-  current,
+let current,
   anim,
   dirty = true;
 const icons = [
@@ -63,34 +62,48 @@ function btn(parent, label, fn, path, title = label) {
   return b;
 }
 const views = [
-  ["Overview", 0, 0, 0.7, 1, 19.8, 18.5, "9.15 × 13.30 m · Enclosed footprint"],
-  ["Kitchen", 0, -2.62, 0.9, 6.25, 7.5, 7.5, "3.50 × 4.95 m · Main bay"],
-  ["Dining", 0, -2.9, 0.7, 0, 7.4, 6.8, "Dining window · 3.71 × 1.95 m"],
-  ["Living", 0, 2.72, 1.3, 1.38, 6.3, 7.1, "Living + dining · 8.85 × 7.75 m"],
-  ["Terrace", 0, 0, 0.75, -6.34, 6.6, 11.7, "6.20 m clear between posts"],
-  ["Stairs", 0, 3.65, 1.78, -0.55, 7.4, 7, "0.90 m wide · 3.50 m rise"],
-  ["Lifebuoy", 1, 2.64, 4.3, 5.15, 7, 7, "Bedroom · 3.50 × 4.00 m"],
-  ["Sailboat", 1, -2.65, 4.3, 5.15, 7, 7, "Bedroom · 3.50 × 4.00 m"],
-  ["Bunk room", 0, 2.675, 1, 6.375, 7, 7, "Bedroom · 3.50 × 4.95 m"],
-  [
-    "Upper floor",
-    1,
-    -0.5,
-    4.2,
-    0,
-    19.4,
-    18,
-    "Two bedrooms · Gallery · Open terrace",
-  ],
-  ["Both floors", 2, 0, 2.55, 1, 18, 20, "3.50 m between floors"],
+  // name, floor, target x, y, z, framed height, framed width
+  ["Overview", 0, 0, 0.7, 1, 19.8, 18.5],
+  ["Kitchen", 0, -2.62, 0.9, 6.25, 7.5, 7.5],
+  ["Dining", 0, -2.9, 0.7, 0, 7.4, 6.8],
+  ["Living", 0, 2.72, 1.3, 1.38, 6.3, 7.1],
+  ["Terrace", 0, 0, 0.75, -6.34, 6.6, 11.7],
+  ["Stairs", 0, 3.65, 1.78, -0.55, 7.4, 7],
+  ["Lifebuoy", 1, 2.64, 4.3, 5.15, 7, 7],
+  ["Sailboat", 1, -2.65, 4.3, 5.15, 7, 7],
+  ["Bunk room", 0, 2.675, 1, 6.375, 7, 7],
+  ["Upper floor", 1, -0.5, 4.2, 0, 19.4, 18],
+  ["Both floors", 2, 0, 2.55, 1, 18, 20],
 ];
 const levels = ["Ground", "Upper", "Both"].map((s, i) =>
-  btn("nav", s, () => go(views[[0, 9, 10][i]])),
+  btn("#floors", s, () => go(views[[0, 9, 10][i]])),
 );
 const rooms = views
   .slice(0, 9)
   .map((v, i) => btn("#rooms", v[0], () => go(v), icons[Math.min(i, 6)]));
-const mode = $("#walls");
+let wallMode = "Auto";
+const walls = ["Auto", "Outline", "Low", "Full"].map((s) =>
+  btn("#walls", s, () => setWalls(s)),
+);
+function setWalls(s) {
+  wallMode = s;
+  press(walls, (b) => b.title === s);
+  selectDevice(null);
+}
+function press(buttons, active) {
+  buttons.forEach((b, i) => {
+    b.classList.toggle("on", active(b, i));
+    b.setAttribute("aria-pressed", String(active(b, i)));
+  });
+}
+function toggleSettings(open) {
+  $("#settings").hidden = !open;
+  $("#gear").setAttribute("aria-expanded", String(open));
+}
+$("#gear").onclick = () => toggleSettings($("#settings").hidden);
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest("#settings, #gear")) toggleSettings(false);
+});
 let selected = null;
 function selectDevice(item) {
   if (selected)
@@ -135,9 +148,10 @@ function selectDevice(item) {
 }
 $("#dismiss").onclick = () => selectDevice(null);
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") selectDevice(null);
+  if (e.key !== "Escape") return;
+  selectDevice(null);
+  toggleSettings(false);
 });
-mode.onchange = () => selectDevice(null);
 const ray = new T.Raycaster();
 let down = null;
 renderer.domElement.addEventListener("pointerdown", (e) => {
@@ -167,86 +181,27 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   selectDevice(node || null);
 });
 
-function go(v, instant = false, plan = false) {
+function go(v, instant = false) {
   current = v;
-  let [name, f, x, y, z, h, w, info] = v;
-  floor = f;
-  model.ground.visible = f !== 1;
-  model.upper.visible = f !== 0;
-  const item = v[8],
-    opening =
-      item?.userData.kind === "curtain"
-        ? item.parent
-        : item?.userData.opening
-          ? item
-          : null;
-  if (opening) mode.value = "Full";
-  if (!instant || !current) selectDevice(item?.userData.deviceId ? item : null);
-  dirty = true;
-  levels.forEach((b, i) => b.classList.toggle("on", i === f));
-  rooms.forEach((b, i) => b.classList.toggle("on", v === views[i]));
-  $("#caption").innerHTML =
-    (item?.userData.kind === "curtain" ? item.parent.name : name) +
-    "<span>" +
-    info +
-    "</span>";
-  let direction = new T.Vector3(
-    ...(plan
-      ? [0, 1, -0.0001]
-      : name === "Stairs"
-        ? [-1.4, 0.88, -0.65]
-        : name === "Living"
-          ? [-1.25, 0.47, -0.64]
-          : name === "Kitchen"
-            ? [-0.36, 1.65, -1]
-            : name === "Both floors"
-              ? [0.48, 0.76, -1]
-              : [0.48, 1.34, -1]),
+  const [name, floor, x, y, z, h, w] = v;
+  model.ground.visible = floor !== 1;
+  model.upper.visible = floor !== 0;
+  if (!instant) selectDevice(null);
+  press(levels, (b, i) => i === floor);
+  press(rooms, (b, i) => v === views[i]);
+  const direction = new T.Vector3(
+    ...({
+      Stairs: [-1.4, 0.88, -0.65],
+      Living: [-1.25, 0.47, -0.64],
+      Kitchen: [-0.36, 1.65, -1],
+      "Both floors": [0.48, 0.76, -1],
+    }[name] || [0.48, 1.34, -1]),
   ).normalize();
-  if (
-    !plan &&
-    ["Living TV", "Under-stair door", "Room door", "Window ship"].includes(name)
-  ) {
-    mode.value = "Auto";
-    direction.set(-1, 0.24, -0.2).normalize();
-    if (name === "Room door") {
-      direction.set(-0.32, 0.32, -1).normalize();
-      x = 1.41;
-      z = 3.825;
-      y = 1.14;
-    }
-    if (name === "Under-stair door") {
-      z = 0.595;
-      y = 1.03;
-    }
-    if (name === "Living TV") {
-      direction.set(-1, 0.13, 0.26).normalize();
-      y = 1.35;
-      w = 3.5;
-      h = 3;
-    }
-    if (name === "Window ship") {
-      y = 2.81;
-      w = 2.6;
-      h = 2.1;
-    }
-  }
-  if (name === "Upper terrace") {
-    x = -1;
-    y = 3.6;
-    z = -2.9;
-  }
-  if (opening && !plan)
-    direction
-      .set(0, 0, -1)
-      .applyQuaternion(opening.parent.quaternion)
-      .setY(0.24)
-      .normalize();
   let target = new T.Vector3(x, y, z),
     zoom =
       Math.min(
         (innerWidth * 0.9) / w,
-        (innerHeight - (innerWidth < 890 ? 248 : 188)) / h,
+        (innerHeight - 160) / h,
       ) / 50;
   if (v === views[0] || v === views[9] || v === views[10])
     zoom = Math.min(
@@ -278,129 +233,40 @@ function resize() {
   go(current || views[0], true);
 }
 window.onresize = resize;
+setWalls(wallMode);
 resize();
-function zoom(n) {
-  anim = null;
-  camera.zoom = T.MathUtils.clamp(camera.zoom * n, 0.35, 18);
-  camera.updateProjectionMatrix();
-  dirty = true;
+
+// Background glow for the viewer's local time: [hour, center, middle, edge].
+const sky = [
+  [0, 0x6f8fc4, 0x3d5688, 0x1d2b4f],
+  [5, 0x7f97c8, 0x4a5f92, 0x263660],
+  [6.5, 0xffdcb4, 0xf6b48f, 0x9fa9cf],
+  [9, 0xfff0d8, 0xd3e6f3, 0xa3c8e4],
+  [13, 0xf2fafd, 0xc3e0f2, 0x8fbfe2],
+  [16.5, 0xffedcc, 0xf8d3a4, 0xa9c3dc],
+  [18.5, 0xffdfb8, 0xf7b993, 0xb596b0],
+  [20, 0xb29cc6, 0x66689f, 0x2f3d6c],
+  [22, 0x6f8fc4, 0x3d5688, 0x1d2b4f],
+  [24, 0x6f8fc4, 0x3d5688, 0x1d2b4f],
+];
+function paintSky() {
+  const now = new Date(),
+    hour = now.getHours() + now.getMinutes() / 60,
+    i = sky.findIndex((s) => s[0] > hour),
+    a = sky[i - 1],
+    b = sky[i],
+    k = (hour - a[0]) / (b[0] - a[0]);
+  ["--glow", "--mid", "--edge"].forEach((name, n) =>
+    document.body.style.setProperty(
+      name,
+      new T.Color(a[n + 1]).lerp(new T.Color(b[n + 1]), k).getStyle(),
+    ),
+  );
+  document.body.classList.toggle("night", hour < 5.75 || hour >= 19.25);
 }
-btn("aside", "", () => zoom(1.3), "M4 12h16M12 4v16", "Zoom in");
-btn("aside", "", () => zoom(1 / 1.3), "M4 12h16", "Zoom out");
-$("aside").append(document.createElement("hr"));
-btn(
-  "aside",
-  "",
-  () => go(current, false, true),
-  "M3 3h18v18H3ZM3 11h10v10M13 3v4",
-  "Top view",
-);
-btn(
-  "aside",
-  "",
-  () => go(views[[0, 9, 10][floor]]),
-  "M3 4v6h6M3 10a9 9 0 1 1 1 7",
-  "Reset view",
-);
-const input = $("input"),
-  results = $("#results");
-function itemSize(o) {
-  const { width, sill, head } = o.userData;
-  return width.toFixed(2) + " × " + (head - sill).toFixed(2) + " m";
-}
-function search() {
-  results.replaceChildren();
-  let options = [
-    ...views,
-    ...model.objects.map((o) => {
-      let p = o.getWorldPosition(new T.Vector3());
-      const curtain = o.userData.kind === "curtain";
-      if (curtain) o.parent.getWorldPosition(p);
-      return [
-        o.name,
-        o.userData.floor ?? 0,
-        p.x,
-        o.userData.opening || curtain
-          ? new T.Box3().setFromObject(o).getCenter(new T.Vector3()).y
-          : p.y + (o.userData.deviceId ? 0 : 0.65),
-        p.z,
-        o.name === "Upper terrace"
-          ? 14
-          : curtain
-            ? 3.9
-            : o.userData.opening
-              ? 5
-              : 4.9,
-        o.name === "Upper terrace"
-          ? 14
-          : curtain
-            ? Math.max(
-                3,
-                new T.Box3()
-                  .setFromObject(o.parent)
-                  .getSize(new T.Vector3())
-                  .length(),
-              )
-            : o.userData.opening
-              ? 7.2
-              : 5,
-        o.userData.opening
-          ? itemSize(o)
-          : o.userData.deviceId
-            ? curtain
-              ? "Curtain · Not connected"
-              : "Fan · Not connected"
-            : "Furniture view",
-        o,
-      ];
-    }),
-  ];
-  let seen = new Set();
-  for (let v of options) {
-    let q = input.value
-      .toLowerCase()
-      .trim()
-      .replace(/blinds?|curtains/g, "curtain")
-      .replace(/fans/g, "fan");
-    if (
-      seen.has(v[0]) ||
-      !(
-        v[0] +
-        " " +
-        v[7] +
-        ({
-          Living: " sofa couch tv",
-          "Window ship": " boat sailboat stairs",
-          Kitchen: " cabinets stove",
-          Refrigerator: " fridge",
-          "Upper floor": " hallway",
-        }[v[0]] || "")
-      )
-        .toLowerCase()
-        .includes(q)
-    )
-      continue;
-    seen.add(v[0]);
-    btn("#results", v[0], () => {
-      go(v);
-      input.value = "";
-      results.replaceChildren();
-      input.blur();
-    });
-  }
-  if (!results.children.length) results.textContent = "No matches";
-}
-input.onfocus = input.oninput = search;
-input.onkeydown = (e) => {
-  if (e.key === "Enter") results.querySelector("button")?.click();
-  if (e.key === "Escape") {
-    results.replaceChildren();
-    input.blur();
-  }
-};
-document.addEventListener("pointerdown", (e) => {
-  if (!$("#search").contains(e.target)) results.replaceChildren();
-});
+paintSky();
+setInterval(paintSky, 60000);
+document.addEventListener("visibilitychange", paintSky);
 controls.addEventListener("start", () => (anim = null));
 controls.addEventListener("change", () => (dirty = true));
 function frame(t) {
@@ -417,7 +283,7 @@ function frame(t) {
   }
   controls.update();
   if (dirty) {
-    model.cut(camera, mode.value);
+    model.cut(camera, wallMode);
     if (selected) {
       for (let o = selected; o; o = o.parent)
         if (!o.visible) {
