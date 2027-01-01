@@ -114,7 +114,6 @@ export function createHouse() {
   const lowGlass = glass.clone();
   lowGlass.color.setHex(0x4fa3bd);
   lowGlass.opacity = 0.5;
-  const grabArea = new T.MeshStandardMaterial({ visible: false });
   const wallCap = 0x46535c,
     glassCap = 0x3f93ad;
   function put(o, x, y, z) {
@@ -287,7 +286,10 @@ export function createHouse() {
                 .replace(/ window$/, "")
                 .replaceAll(" ", "_");
               const unit = (w - 0.04) / 3,
-                drop = Math.min(h * blind, h - 0.095);
+                drop = Math.min(h * blind, h - 0.095),
+                top = head - 0.05,
+                least = 0.05,
+                parts = [];
               for (let i = 0; i < 3; i++) {
                 const x = (1 - i) * unit;
                 group(
@@ -298,8 +300,6 @@ export function createHouse() {
                   () => {
                     const panel = root;
                     panel.userData = {
-                      kind: "curtain",
-                      deviceId: "curtain." + key + "." + (i + 1),
                       floor: panel.parent.userData.floor,
                       index: i,
                     };
@@ -338,30 +338,28 @@ export function createHouse() {
                       0.029,
                       0xb8ad97,
                     );
-                    // Invisible full-height target, so raised curtains can be pulled down.
-                    const grab = box(0, m, 0.086, unit, h, 0.012, grabArea);
-                    grab.castShadow = false;
-                    grab.userData.grab = true;
-                    const top = head - 0.05,
-                      least = 0.05;
-                    Object.assign(panel.userData, {
-                      top,
-                      bottom: top - drop,
-                      // open: 0 is fully lowered, 1 is fully raised.
-                      setOpen(open) {
-                        const length = drop + (least - drop) * open;
-                        panel.userData.open = open;
-                        fabric.scale.y = length / drop;
-                        fabric.position.y = top - length / 2;
-                        hem.position.y = top - length;
-                      },
-                      hem,
-                      target: 0,
-                    });
-                    panel.userData.setOpen(0);
+                    parts.push({ panel, fabric, hem });
                   },
                 );
               }
+              // The three curtains of a window are one device.
+              Object.assign(root.userData, {
+                kind: "curtain",
+                deviceId: "curtain." + key,
+                panels: parts.map((p) => p.panel),
+                open: 0,
+                target: 0,
+                // 0 is fully lowered, 1 is fully raised.
+                setOpen(open) {
+                  this.open = open;
+                  const length = drop + (least - drop) * open;
+                  for (const { fabric, hem } of parts) {
+                    fabric.scale.y = length / drop;
+                    fabric.position.y = top - length / 2;
+                    hem.position.y = top - length;
+                  }
+                },
+              });
             }
           });
           if (glazed)

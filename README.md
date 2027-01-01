@@ -21,9 +21,11 @@ Auto lowers nearby walls to 72 cm as the camera rotates. Looking straight down l
 In house.js the wall opening arrays hold name, local horizontal center, width, sill height, head height, panel count, optional horizontal divider elevation and shade coverage fraction. Upper glazing heights are relative to the upper window group. Frames behind blinds and the sliding panel arrangement are inferred. The stair window crosses the floor datum and belongs to Ground. Measurements require field confirmation.
 
 ## Device menus
-Drag a visible curtain up or down and its hem follows the finger and stays where it is released. Dragging anywhere else orbits, and a second finger still zooms. Tap a visible fan or curtain to open its menu. Each of the nine windows has three equal curtains numbered from left to right as seen from outside. This is independent of the glass divisions. The terrace sliding doors have no curtain devices. These are design assumptions awaiting confirmation against installed hardware.
+Tap a visible fan or a window with curtains. Each of the nine curtain windows has three equal curtains that act as one device and always move together. This is independent of the glass divisions. The terrace sliding doors have no curtain devices. These are design assumptions awaiting confirmation against installed hardware.
 
-The menu selects one device at a time. For curtains, Open, Half and Close move the curtain in the model and the status shows how far it is open. Fan buttons are disabled. Positions are local to the page, reset on reload and are never sent to real motors, so the status also says Not connected. No network calls. Map the stable userData.deviceId on model.blinds entries and model.fans fixture groups to authenticated device records when ready. Run node check.cjs after installing dependencies.
+The curtain pane shows the window. Drag in it to set how far the curtains are open, or use Open and Close. The model follows the pane. Positions are local to the page, reset on reload and are never sent to real motors, so the status says Not connected. Fan buttons are disabled. No network calls.
+
+Each window in model.panes with userData.kind "curtain" holds one stable deviceId such as curtain.dining, a target from 0 (closed) to 1 (open) and setOpen(). Set target to show a reported position. Map these and the model.fans fixture groups to authenticated device records when ready. Run node check.cjs after installing dependencies.
 
 ## Living room and terrace
 The doors follow wall visibility. Only the indoor hammock has a wooden stand. The TV screen and artwork are generated locally.

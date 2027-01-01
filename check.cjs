@@ -75,8 +75,10 @@ for (const o of outlines)
 m.upper.visible = true;
 console.log(outlines.length, "boundaries checked from five angles per mode");
 assert.equal(m.blinds.length, 27);
-const devices = [...m.blinds, ...m.fans.map((f) => f.fixture)];
-assert.equal(new Set(devices.map((d) => d.userData.deviceId)).size, 35);
+const windows = m.panes.filter((p) => p.userData.kind === "curtain");
+assert.equal(windows.length, 9);
+const devices = [...windows, ...m.fans.map((f) => f.fixture)];
+assert.equal(new Set(devices.map((d) => d.userData.deviceId)).size, 17);
 for (const opening of m.panes) {
   const panels = m.blinds.filter((b) => b.parent === opening);
   if (
@@ -97,22 +99,25 @@ for (const opening of m.panes) {
   );
   assert.equal(new Set(panels.map((p) => p.children[1].geometry.uuid)).size, 1);
 }
-for (const b of m.blinds) {
-  const { setOpen, hem, top, bottom } = b.userData,
-    fabric = b.children[1];
-  for (const [open, y] of [
-    [0.5, (top - 0.05 + bottom) / 2],
-    [1, top - 0.05],
-    [0, bottom],
-  ]) {
-    setOpen(open);
-    assert(Math.abs(hem.position.y - y) < 1e-6, b.name);
-    const half = (fabric.geometry.parameters.height * fabric.scale.y) / 2;
-    assert(Math.abs(fabric.position.y + half - top) < 1e-6);
-    assert(Math.abs(fabric.position.y - half - y) < 1e-6);
+for (const w of windows) {
+  assert.equal(w.userData.panels.length, 3);
+  const hems = () => w.userData.panels.map((p) => p.children[2].position.y);
+  const closed = hems()[0];
+  w.userData.setOpen(1);
+  const open = hems()[0];
+  assert(open > closed + 0.5, w.name);
+  w.userData.setOpen(0.5);
+  for (const y of hems()) assert(Math.abs(y - (open + closed) / 2) < 1e-6);
+  for (const p of w.userData.panels) {
+    const f = p.children[1];
+    const bottom =
+      f.position.y - (f.geometry.parameters.height * f.scale.y) / 2;
+    assert(Math.abs(bottom - p.children[2].position.y) < 1e-6);
   }
+  w.userData.setOpen(0);
+  assert(hems().every((y) => Math.abs(y - closed) < 1e-6));
 }
-console.log("35 unique devices, 9 matching curtain sets");
+console.log("17 unique devices, 9 curtain sets moving together");
 const find = (name) => m.ground.getObjectByName(name);
 for (const name of [
   "Room door",

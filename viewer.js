@@ -104,59 +104,82 @@ $("#gear").onclick = () => toggleSettings($("#settings").hidden);
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest("#settings, #gear")) toggleSettings(false);
 });
+const curtainWindows = model.panes.filter((p) => p.userData.kind === "curtain");
 let selected = null;
+// Curtain windows highlight their curtains only, not the glass and frame.
+const eachMesh = (item, fn) =>
+  (item.userData.panels || [item]).forEach((part) =>
+    part.traverse((o) => o.isMesh && fn(o)),
+  );
 function selectDevice(item) {
   if (selected)
-    selected.traverse((o) => {
-      if (o.isMesh && o.userData.baseMaterial) {
-        o.material.dispose();
-        o.material = o.userData.baseMaterial;
-        delete o.userData.baseMaterial;
-      }
+    eachMesh(selected, (o) => {
+      o.material.dispose();
+      o.material = o.userData.baseMaterial;
     });
   selected = item;
   dirty = true;
   $("#device").hidden = !item;
-  $("#panels").replaceChildren();
-  $("#actions").replaceChildren();
   if (!item) return;
-  item.traverse((o) => {
-    if (o.isMesh) {
-      o.userData.baseMaterial = o.material;
-      o.material = o.material.clone();
-      o.material.emissive.setHex(0x075777);
-      o.material.color.setHex(0x429cb3);
-    }
+  eachMesh(item, (o) => {
+    o.userData.baseMaterial = o.material;
+    o.material = o.material.clone();
+    o.material.emissive.setHex(0x075777);
+    o.material.color.setHex(0x429cb3);
   });
   $("#deviceTitle").textContent = item.name;
   const curtain = item.userData.kind === "curtain";
+  $("#curtains").hidden = !curtain;
+  $("#actions").replaceChildren();
   if (curtain) {
-    for (const panel of model.blinds.filter((b) => b.parent === item.parent)) {
-      const b = btn("#panels", "Curtain " + (panel.userData.index + 1), () =>
-        selectDevice(panel),
-      );
-      b.classList.toggle("on", panel === item);
-      b.setAttribute("aria-pressed", String(panel === item));
-    }
-  }
-  showStatus();
-  if (curtain)
-    for (const [label, open] of [
-      ["Open", 1],
-      ["Half", 0.5],
-      ["Close", 0],
-    ])
-      btn("#actions", label, () => (item.userData.target = open));
-  else
+    btn("#actions", "Open", () => setCurtains(1));
+    btn("#actions", "Close", () => setCurtains(0));
+    setCurtains(item.userData.target);
+  } else
     for (const label of ["Power", "Speed", "Timer"])
       btn("#actions", label, () => {}).disabled = true;
 }
-function showStatus() {
-  const { kind, open } = selected.userData;
-  $(".status").textContent =
-    (kind === "curtain" ? Math.round(open * 100) + "% open · " : "") +
-    "Not connected";
+const shade = $("#shade"),
+  rolled = 0.06; // Height left showing when fully open.
+function setCurtains(open) {
+  open = Math.round(T.MathUtils.clamp(open, 0, 1) * 100) / 100;
+  selected.userData.target = open;
+  const percent = Math.round(open * 100);
+  shade.style.setProperty(
+    "--drop",
+    (1 - open * (1 - rolled)) * 100 + "%",
+  );
+  shade.setAttribute("aria-valuenow", percent);
+  shade.setAttribute("aria-valuetext", percent + "% open");
+  $("#percent").textContent =
+    percent === 0 ? "Closed" : percent === 100 ? "Open" : percent + "% open";
 }
+function dragShade(e) {
+  const box = shade.getBoundingClientRect();
+  setCurtains((1 - (e.clientY - box.top) / box.height) / (1 - rolled));
+}
+shade.addEventListener("pointerdown", (e) => {
+  if (!e.isPrimary || e.button) return;
+  shade.setPointerCapture(e.pointerId);
+  dragShade(e);
+});
+shade.addEventListener("pointermove", (e) => {
+  if (shade.hasPointerCapture(e.pointerId)) dragShade(e);
+});
+shade.addEventListener("keydown", (e) => {
+  const now = selected.userData.target,
+    next = {
+      ArrowUp: now + 0.05,
+      ArrowRight: now + 0.05,
+      ArrowDown: now - 0.05,
+      ArrowLeft: now - 0.05,
+      Home: 0,
+      End: 1,
+    }[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  setCurtains(next);
+});
 $("#dismiss").onclick = () => selectDevice(null);
 window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
@@ -164,9 +187,13 @@ window.addEventListener("keydown", (e) => {
   toggleSettings(false);
 });
 const ray = new T.Raycaster();
-const canvas = renderer.domElement;
-// Nearest fan or curtain under the pointer, unless something solid is in front.
-function pick(e) {
+let down = null;
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  down = e.isPrimary ? [e.clientX, e.clientY] : null;
+});
+renderer.domElement.addEventListener("pointerup", (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  down = null;
   ray.setFromCamera(
     new T.Vector2(
       (e.clientX / innerWidth) * 2 - 1,
@@ -174,85 +201,18 @@ function pick(e) {
     ),
     camera,
   );
-  const hit = ray.intersectObjects(scene.children, true).find((hit) => {
-    const { object } = hit;
-    if (
-      !object.isMesh ||
-      (object.material.transparent && object.parent.userData.kind !== "curtain")
-    )
+  const deviceOf = (o) => {
+    while (o && !o.userData.deviceId) o = o.parent;
+    return o;
+  };
+  const hit = ray.intersectObjects(scene.children, true).find(({ object }) => {
+    // Window glass counts, so a window can be tapped with its curtains open.
+    if (!object.isMesh || (object.material.transparent && !deviceOf(object)))
       return false;
     for (let n = object; n; n = n.parent) if (!n.visible) return false;
-    if (object.userData.grab) {
-      // Allow a finger's width below the hem, whatever the zoom.
-      const y = object.parent.worldToLocal(hit.point.clone()).y;
-      return y > object.parent.userData.hem.position.y - 28 / (50 * camera.zoom);
-    }
     return true;
   });
-  let item = hit?.object;
-  while (item && !item.userData.deviceId) item = item.parent;
-  return item && { item, point: hit.point };
-}
-const screenY = (p) => ((1 - p.project(camera).y) / 2) * innerHeight;
-let down = null,
-  drag = null;
-function endDrag() {
-  drag = null;
-  controls.enabled = true;
-}
-// Runs before OrbitControls, so a second finger can still pinch or pan.
-canvas.addEventListener(
-  "pointerdown",
-  (e) => {
-    if (!e.isPrimary) {
-      down = null;
-      endDrag();
-    }
-  },
-  true,
-);
-canvas.addEventListener("pointerdown", (e) => {
-  if (!e.isPrimary || e.button) return;
-  const found = pick(e);
-  down = { x: e.clientX, y: e.clientY, item: found?.item };
-  if (found?.item.userData.kind !== "curtain") return;
-  const { top, bottom } = found.item.userData,
-    at = (y) => {
-      const p = found.item.worldToLocal(found.point.clone()).setY(y);
-      return screenY(found.item.localToWorld(p));
-    };
-  drag = { item: found.item, top: at(top), bottom: at(bottom), moved: false };
-  controls.enabled = false;
-});
-canvas.addEventListener("pointermove", (e) => {
-  if (!drag) {
-    if (e.pointerType === "mouse" && !e.buttons)
-      canvas.style.cursor =
-        { curtain: "ns-resize", fan: "pointer" }[pick(e)?.item.userData.kind] ||
-        "";
-    return;
-  }
-  if (!e.isPrimary) return;
-  if (!drag.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 6)
-    return;
-  drag.moved = true;
-  // The hem follows the finger and stays where it is released.
-  drag.item.userData.target = T.MathUtils.clamp(
-    (drag.bottom - e.clientY) / Math.max(1, drag.bottom - drag.top),
-    0,
-    1,
-  );
-});
-canvas.addEventListener("pointerup", (e) => {
-  if (!e.isPrimary) return;
-  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 6 && !drag?.moved)
-    selectDevice(down.item || null);
-  down = null;
-  endDrag();
-});
-canvas.addEventListener("pointercancel", () => {
-  down = null;
-  endDrag();
+  selectDevice(deviceOf(hit?.object) || null);
 });
 
 function go(v, instant = false) {
@@ -355,11 +315,10 @@ function frame(t) {
     dirty = true;
     if (k === 1) anim = null;
   }
-  for (const { userData: c } of model.blinds)
+  for (const { userData: c } of curtainWindows)
     if (c.open !== c.target) {
-      const next = T.MathUtils.lerp(c.open, c.target, 0.3);
+      const next = T.MathUtils.lerp(c.open, c.target, 0.2);
       c.setOpen(Math.abs(next - c.target) < 0.002 ? c.target : next);
-      if (selected?.userData === c) showStatus();
       dirty = true;
     }
   controls.update();
