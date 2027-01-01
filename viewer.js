@@ -139,12 +139,23 @@ function selectDevice(item) {
       b.setAttribute("aria-pressed", String(panel === item));
     }
   }
-  for (const label of curtain
-    ? ["Open", "Stop", "Close"]
-    : ["Power", "Speed", "Timer"]) {
-    const button = btn("#actions", label, () => {});
-    button.disabled = true;
-  }
+  showStatus();
+  if (curtain)
+    for (const [label, open] of [
+      ["Open", 1],
+      ["Half", 0.5],
+      ["Close", 0],
+    ])
+      btn("#actions", label, () => (item.userData.target = open));
+  else
+    for (const label of ["Power", "Speed", "Timer"])
+      btn("#actions", label, () => {}).disabled = true;
+}
+function showStatus() {
+  const { kind, open } = selected.userData;
+  $(".status").textContent =
+    (kind === "curtain" ? Math.round(open * 100) + "% open · " : "") +
+    "Not connected";
 }
 $("#dismiss").onclick = () => selectDevice(null);
 window.addEventListener("keydown", (e) => {
@@ -153,13 +164,9 @@ window.addEventListener("keydown", (e) => {
   toggleSettings(false);
 });
 const ray = new T.Raycaster();
-let down = null;
-renderer.domElement.addEventListener("pointerdown", (e) => {
-  down = e.isPrimary ? [e.clientX, e.clientY] : null;
-});
-renderer.domElement.addEventListener("pointerup", (e) => {
-  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
-  down = null;
+const canvas = renderer.domElement;
+// Nearest fan or curtain under the pointer, unless something solid is in front.
+function pick(e) {
   ray.setFromCamera(
     new T.Vector2(
       (e.clientX / innerWidth) * 2 - 1,
@@ -167,18 +174,85 @@ renderer.domElement.addEventListener("pointerup", (e) => {
     ),
     camera,
   );
-  const hit = ray.intersectObjects(scene.children, true).find(({ object }) => {
+  const hit = ray.intersectObjects(scene.children, true).find((hit) => {
+    const { object } = hit;
     if (
       !object.isMesh ||
       (object.material.transparent && object.parent.userData.kind !== "curtain")
     )
       return false;
     for (let n = object; n; n = n.parent) if (!n.visible) return false;
+    if (object.userData.grab) {
+      // Allow a finger's width below the hem, whatever the zoom.
+      const y = object.parent.worldToLocal(hit.point.clone()).y;
+      return y > object.parent.userData.hem.position.y - 28 / (50 * camera.zoom);
+    }
     return true;
   });
-  let node = hit?.object;
-  while (node && !node.userData.deviceId) node = node.parent;
-  selectDevice(node || null);
+  let item = hit?.object;
+  while (item && !item.userData.deviceId) item = item.parent;
+  return item && { item, point: hit.point };
+}
+const screenY = (p) => ((1 - p.project(camera).y) / 2) * innerHeight;
+let down = null,
+  drag = null;
+function endDrag() {
+  drag = null;
+  controls.enabled = true;
+}
+// Runs before OrbitControls, so a second finger can still pinch or pan.
+canvas.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (!e.isPrimary) {
+      down = null;
+      endDrag();
+    }
+  },
+  true,
+);
+canvas.addEventListener("pointerdown", (e) => {
+  if (!e.isPrimary || e.button) return;
+  const found = pick(e);
+  down = { x: e.clientX, y: e.clientY, item: found?.item };
+  if (found?.item.userData.kind !== "curtain") return;
+  const { top, bottom } = found.item.userData,
+    at = (y) => {
+      const p = found.item.worldToLocal(found.point.clone()).setY(y);
+      return screenY(found.item.localToWorld(p));
+    };
+  drag = { item: found.item, top: at(top), bottom: at(bottom), moved: false };
+  controls.enabled = false;
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!drag) {
+    if (e.pointerType === "mouse" && !e.buttons)
+      canvas.style.cursor =
+        { curtain: "ns-resize", fan: "pointer" }[pick(e)?.item.userData.kind] ||
+        "";
+    return;
+  }
+  if (!e.isPrimary) return;
+  if (!drag.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 6)
+    return;
+  drag.moved = true;
+  // The hem follows the finger and stays where it is released.
+  drag.item.userData.target = T.MathUtils.clamp(
+    (drag.bottom - e.clientY) / Math.max(1, drag.bottom - drag.top),
+    0,
+    1,
+  );
+});
+canvas.addEventListener("pointerup", (e) => {
+  if (!e.isPrimary) return;
+  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 6 && !drag?.moved)
+    selectDevice(down.item || null);
+  down = null;
+  endDrag();
+});
+canvas.addEventListener("pointercancel", () => {
+  down = null;
+  endDrag();
 });
 
 function go(v, instant = false) {
@@ -281,6 +355,13 @@ function frame(t) {
     dirty = true;
     if (k === 1) anim = null;
   }
+  for (const { userData: c } of model.blinds)
+    if (c.open !== c.target) {
+      const next = T.MathUtils.lerp(c.open, c.target, 0.3);
+      c.setOpen(Math.abs(next - c.target) < 0.002 ? c.target : next);
+      if (selected?.userData === c) showStatus();
+      dirty = true;
+    }
   controls.update();
   if (dirty) {
     model.cut(camera, wallMode);

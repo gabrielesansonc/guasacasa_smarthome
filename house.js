@@ -114,6 +114,7 @@ export function createHouse() {
   const lowGlass = glass.clone();
   lowGlass.color.setHex(0x4fa3bd);
   lowGlass.opacity = 0.5;
+  const grabArea = new T.MeshStandardMaterial({ visible: false });
   const wallCap = 0x46535c,
     glassCap = 0x3f93ad;
   function put(o, x, y, z) {
@@ -328,7 +329,7 @@ export function createHouse() {
                       }),
                     );
                     fabric.castShadow = false;
-                    box(
+                    const hem = box(
                       0,
                       head - drop - 0.05,
                       0.086,
@@ -337,6 +338,27 @@ export function createHouse() {
                       0.029,
                       0xb8ad97,
                     );
+                    // Invisible full-height target, so raised curtains can be pulled down.
+                    const grab = box(0, m, 0.086, unit, h, 0.012, grabArea);
+                    grab.castShadow = false;
+                    grab.userData.grab = true;
+                    const top = head - 0.05,
+                      least = 0.05;
+                    Object.assign(panel.userData, {
+                      top,
+                      bottom: top - drop,
+                      // open: 0 is fully lowered, 1 is fully raised.
+                      setOpen(open) {
+                        const length = drop + (least - drop) * open;
+                        panel.userData.open = open;
+                        fabric.scale.y = length / drop;
+                        fabric.position.y = top - length / 2;
+                        hem.position.y = top - length;
+                      },
+                      hem,
+                      target: 0,
+                    });
+                    panel.userData.setOpen(0);
                   },
                 );
               }

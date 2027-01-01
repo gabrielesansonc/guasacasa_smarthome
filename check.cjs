@@ -97,6 +97,21 @@ for (const opening of m.panes) {
   );
   assert.equal(new Set(panels.map((p) => p.children[1].geometry.uuid)).size, 1);
 }
+for (const b of m.blinds) {
+  const { setOpen, hem, top, bottom } = b.userData,
+    fabric = b.children[1];
+  for (const [open, y] of [
+    [0.5, (top - 0.05 + bottom) / 2],
+    [1, top - 0.05],
+    [0, bottom],
+  ]) {
+    setOpen(open);
+    assert(Math.abs(hem.position.y - y) < 1e-6, b.name);
+    const half = (fabric.geometry.parameters.height * fabric.scale.y) / 2;
+    assert(Math.abs(fabric.position.y + half - top) < 1e-6);
+    assert(Math.abs(fabric.position.y - half - y) < 1e-6);
+  }
+}
 console.log("35 unique devices, 9 matching curtain sets");
 const find = (name) => m.ground.getObjectByName(name);
 for (const name of [
