@@ -110,6 +110,12 @@ export function createHouse() {
     depthWrite: false,
     side: T.DoubleSide,
   });
+  // Stronger tint so cut-down glass walls still read from above.
+  const lowGlass = glass.clone();
+  lowGlass.color.setHex(0x4fa3bd);
+  lowGlass.opacity = 0.5;
+  const wallCap = 0x46535c,
+    glassCap = 0x3f93ad;
   function put(o, x, y, z) {
     o.position.set(x, y, z);
     root.add(o);
@@ -117,7 +123,7 @@ export function createHouse() {
   }
   function mesh(g, col, x, y, z) {
     let m = put(new T.Mesh(g, mat(col)), x, y, z);
-    m.castShadow = col !== glass;
+    m.castShadow = col !== glass && col !== lowGlass;
     m.receiveShadow = true;
     return m;
   }
@@ -188,17 +194,23 @@ export function createHouse() {
       angle,
       () => {
         walls.push(root);
-        function solid(a, b, y, t) {
+        // Cut-down stand-in shown whenever the full-height part is hidden.
+        function lowWall(build) {
+          group("", 0, 0, 0, () => {
+            low.push(root);
+            root.userData.wallOutline = true;
+            root.userData.high = base > 0;
+            build();
+          });
+        }
+        function solid(a, b, y, t, outline = y === 0) {
           if (b - a < 0.001 || t - y < 0.001) return;
           box((a + b) / 2, (t + y) / 2, 0, b - a, t - y, 0.15, white);
-          if (y === 0 && !base) {
-            group("", 0, 0, 0, () => {
-              low.push(root);
-              root.userData.wallOutline = true;
+          if (outline)
+            lowWall(() => {
               box((a + b) / 2, 0.23, 0, b - a, 0.46, 0.15, white);
-              box((a + b) / 2, 0.47, 0, b - a, 0.02, 0.18, 0x8c7560);
+              box((a + b) / 2, 0.47, 0, b - a, 0.02, 0.17, wallCap);
             });
-          }
         }
         let cursor = -width / 2;
         for (let [
@@ -214,7 +226,8 @@ export function createHouse() {
           let a = u - w / 2,
             b = u + w / 2;
           solid(cursor, a, 0, height);
-          solid(a, b, 0, sill);
+          const glazed = id !== "passage" && sill <= 0.2;
+          solid(a, b, 0, sill, !glazed);
           solid(a, b, head, height);
           cursor = b;
           let h = head - sill,
@@ -329,6 +342,14 @@ export function createHouse() {
               }
             }
           });
+          if (glazed)
+            lowWall(() => {
+              box(u, 0.23, 0, w, 0.46, 0.03, lowGlass);
+              box(u, 0.01, 0, w, 0.02, 0.1, glassCap);
+              box(u, 0.47, 0, w, 0.02, 0.13, glassCap);
+              for (let i = 0; i <= n; i++)
+                box(a + (w * i) / n, 0.23, 0, 0.05, 0.46, 0.1, frame);
+            });
         }
         solid(cursor, width / 2, 0, height);
         extra();
@@ -935,6 +956,9 @@ export function createHouse() {
       box(4.28, 0.55, 0, 0.025, 1.1, 4.5, glass);
       box(-4.28, 0.55, 5.9, 0.025, 1.1, 7.3, glass);
       box(-4.28, 0.55, 0, 0.025, 1.1, 4.5, glass);
+      box(0, 1.11, -2.23, 8.6, 0.03, 0.06, glassCap);
+      box(4.28, 1.11, 0, 0.06, 0.03, 4.5, glassCap);
+      box(-4.28, 1.11, 3.65, 0.06, 0.03, 11.8, glassCap);
     });
   });
   root.children.at(-1).userData.floor = 1;
@@ -980,14 +1004,17 @@ export function createHouse() {
           (mode === "Auto" && n.dot(dir) < -0.07 && dir.y > -0.97);
         for (const child of w.children) {
           const outline = low.includes(child);
-          child.visible = outline ? !tall : tall;
+          // High hall walls stand on the upper floor, so they need it in view.
+          child.visible = outline
+            ? !tall && (upper.visible || !child.userData.high)
+            : tall;
           if (outline)
             child.scale.y =
-              mode === "Low" ? 1 : mode === "Outline" ? 0.125 : 0.25;
+              mode === "Low" ? 1 : mode === "Outline" ? 0.125 : 1.5;
         }
       }
       for (const d of partitions)
-        d.visible = mode === "Full" || (mode === "Auto" && dir.y > -0.97);
+        d.visible = mode === "Full" || mode === "Auto";
     },
   };
 }

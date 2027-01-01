@@ -16,7 +16,7 @@ These are design dimensions, not a field survey. Photos guide movable furniture,
 createHouse() returns ground, upper, highWindows, objects and cut(camera). Add a child anchor in local coordinates to a group, assign a unique userData.deviceId and project its world position to the screen after controls.update(). Keep device authentication outside the browser bundle. No smart devices are connected.
 
 ## Window and fan update
-Auto lowers nearby walls to 12 cm as the camera rotates. Looking straight down lowers all walls in Auto. Full preserves all modeled walls. Low uses a 48 cm outline with door gaps. Outline keeps 6 cm floor traces of the walls, with doorways clear.
+Auto lowers nearby walls to 72 cm as the camera rotates. Looking straight down lowers all walls in Auto. Lowered walls keep a dark cap and floor-to-ceiling glass, including the terrace doors, keeps a blue cap, so every separation stays visible from above. Full preserves all modeled walls. Low uses a 48 cm outline with door gaps. Outline keeps 6 cm floor traces of the walls, with doorways clear.
 
 In house.js the wall opening arrays hold name, local horizontal center, width, sill height, head height, panel count, optional horizontal divider elevation and shade coverage fraction. Upper glazing heights are relative to the upper window group. Frames behind blinds and the sliding panel arrangement are inferred. The stair window crosses the floor datum and belongs to Ground. Measurements require field confirmation.
 

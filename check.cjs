@@ -58,11 +58,21 @@ for (const mode of ["Auto", "Full", "Low", "Outline"]) {
       if (visible.has(o))
         assert.equal(
           o.scale.y * 0.48,
-          mode === "Low" ? 0.48 : mode === "Outline" ? 0.06 : 0.12,
+          mode === "Low" ? 0.48 : mode === "Outline" ? 0.06 : 0.72,
         );
     }
   }
 }
+const terraceWall = m.ground.getObjectByName("Terrace doors").parent;
+assert(
+  terraceWall.children.some((o) => o.userData.wallOutline && o.children.length > 2),
+  "Terrace glass needs a cut-down version",
+);
+m.upper.visible = false;
+m.cut({ getWorldDirection: (v) => v.set(0, -1, 0) }, "Auto");
+for (const o of outlines)
+  if (o.userData.high) assert(!o.visible, "High wall floating over ground view");
+m.upper.visible = true;
 console.log(outlines.length, "boundaries checked from five angles per mode");
 assert.equal(m.blinds.length, 27);
 const devices = [...m.blinds, ...m.fans.map((f) => f.fixture)];
