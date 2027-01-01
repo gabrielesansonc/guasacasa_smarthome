@@ -38,7 +38,7 @@ export function details({
     return m;
   }
   function ship() {
-    box(0, -0.022, 0.185, 1.82, 0.055, 0.43, white);
+    box(0, -0.022, 0.185, 2.25, 0.055, 0.43, white);
     group("Window ship", 0, 0.242, 0, () => {
       box(0, 0.022, 0, 0.58, 0.04, 0.15, dark, 0.01);
       for (const x of [-0.19, 0.19]) cyl(x, 0.08, 0, 0.014, 0.095, brass);
@@ -123,19 +123,12 @@ export function details({
     });
   }
   function door(open) {
-    const w = open ? 0.96 : 0.83,
-      h = open ? 2.18 : 2.02;
+    const w = open ? 0.97 : 0.83,
+      h = open ? 2.13 : 2.02;
     for (const s of [-1, 1])
       box(s * (w / 2 + 0.026), h / 2, 0.02, 0.075, h, 0.225, dark);
     box(0, h + 0.022, 0.02, w + 0.13, 0.075, 0.225, dark);
-    if (open) {
-      // Limit the model to the visible threshold.
-      box(0, 1.09, -1.01, 1.08, 2.18, 0.04, 0x252329);
-      for (const s of [-1, 1])
-        box(s * 0.51, 1.09, -0.53, 0.05, 2.18, 0.95, 0x645750);
-      box(0, 0.002, -0.5, 1, 0.014, 1, walnut);
-      box(0, 2.18, -0.5, 1, 0.014, 1, dark);
-    } else box(0, h / 2, -0.062, w, h, 0.042, dark);
+    if (!open) box(0, h / 2, -0.062, w, h, 0.042, dark);
     group(
       open ? "Room door" : "Under-stair door",
       open ? w / 2 : -w / 2,
@@ -302,7 +295,7 @@ export function details({
       rocker(0.23 + s * 0.432, 1.24, Math.PI + 0.19 + s * 0.12);
     }
     for (const x of [-1, 1])
-      group("", 1.955, -2.339 + x * 0.238, -R, () => {
+      group("", 1.91, -2.74 + x * 0.238, -R, () => {
         shadow(0, 0, 0.45, 0.464);
         for (const a of [-1, 1])
           for (const b of [-1, 1])
@@ -359,18 +352,18 @@ export function details({
           c.fill();
         }
       });
-      box(-1.63 + i * 1.01, 1.56, 0.101, 0.8, 0.99, 0.028, walnut);
+      box(-2.09 + i * 1.01, 1.56, 0.101, 0.8, 0.99, 0.028, walnut);
       mesh(
         new T.PlaneGeometry(0.78, 0.97),
         canvas,
-        -1.63 + i * 1.01,
+        -2.09 + i * 1.01,
         1.56,
         0.118,
       );
     }
     group(
       "",
-      1.54,
+      0.415,
       0.115,
       0,
       () => {

@@ -13,7 +13,7 @@ const mod = {};
 new Function("module", bundle.outputFiles[0].text)(mod);
 const m = mod.exports.createHouse();
 assert.equal(new Set(m.fans.map((f) => f.fixture.userData.deviceId)).size, 8);
-assert.equal(m.panes.length, 10);
+assert.equal(m.panes.length, 15);
 let count = 0;
 for (const g of [m.ground, m.upper])
   g.traverse((o) => {
@@ -69,7 +69,11 @@ const devices = [...m.blinds, ...m.fans.map((f) => f.fixture)];
 assert.equal(new Set(devices.map((d) => d.userData.deviceId)).size, 35);
 for (const opening of m.panes) {
   const panels = m.blinds.filter((b) => b.parent === opening);
-  if (opening.name === "Terrace doors") {
+  if (
+    opening.name === "Terrace doors" ||
+    opening.name.includes("bath ") ||
+    opening.name === "Bunk window"
+  ) {
     assert.equal(panels.length, 0);
     continue;
   }
@@ -104,3 +108,26 @@ for (const side of ["Dining", "Stair"]) {
   );
   assert(!rig.children.some((o) => o.geometry?.type === "BoxGeometry"));
 }
+assert.equal(m.upper.position.y, 3.5);
+const slab = m.ground.children[0];
+assert.equal(slab.geometry.parameters.width, 9.15);
+assert.equal(slab.geometry.parameters.depth, 13.3);
+const treads = find("Stairs").children.filter((o) => o.isMesh);
+assert.equal(treads.length, 19);
+assert(Math.abs(treads[1].position.z - treads[0].position.z - 0.27) < 1e-6);
+for (const [name, width, sill, head] of [
+  ["Stair window", 2.25, 2.3, 5.81],
+  ["Dining window", 3.71, 0.84, 2.79],
+  ["Terrace doors", 6, 0, 3],
+  ["Dining upper window", 4.7, 3.7, 6.6],
+  ["Terrace upper window", 6, 3.7, 6.6],
+]) {
+  const o = find(name);
+  assert.equal(o.userData.width, width);
+  const y = o.getWorldPosition(o.position.clone()).y;
+  assert(
+    Math.abs(o.userData.sill + y - sill) < 0.001 &&
+      Math.abs(o.userData.head + y - head) < 0.001,
+  );
+}
+console.log("Shell, floor rise, treads and hall glazing OK");
