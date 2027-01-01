@@ -38,8 +38,7 @@ export function details({
     return m;
   }
   function ship() {
-    box(0, -0.022, 0.185, 2.25, 0.055, 0.43, white);
-    group("Window ship", 0, 0.242, 0, () => {
+    group("Window ship", 0, 0, 0, () => {
       box(0, 0.022, 0, 0.58, 0.04, 0.15, dark, 0.01);
       for (const x of [-0.19, 0.19]) cyl(x, 0.08, 0, 0.014, 0.095, brass);
       oval(0.015, 0.148, 0, 1.02, 0.159, 0.192, white);

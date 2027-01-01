@@ -222,7 +222,27 @@ export function createHouse() {
           const frame = 0xd7d9d5;
           if (id === "passage") continue;
           const slider = id === "Terrace doors";
-          group(id, u, 0, 0, () => {
+          const recessed = id === "Stair window";
+          // V-8 returns extend outwards. The inner sill is the top of the wall below.
+          const setback = recessed ? 0.45 : 0;
+          if (recessed) {
+            const depth = setback - 0.075;
+            const center = -0.075 - depth / 2;
+            for (const side of [-1, 1]) {
+              box(u + side * (w / 2 + 0.05), m, center, 0.1, h, depth, white);
+              box(
+                u,
+                m + side * (h / 2 + 0.05),
+                center,
+                w + 0.2,
+                0.1,
+                depth,
+                white,
+              );
+            }
+            group("", u, -0.145, 0, detail.ship, sill);
+          }
+          group(id, u, -setback, 0, () => {
             root.userData = {
               width: w,
               sill,
@@ -245,7 +265,8 @@ export function createHouse() {
               box(0, head + 0.045, 0.108, w + 0.21, 0.09, 0.09, steel);
             } else {
               if (!blind) return;
-              box(0, sill - 0.024, 0.045, w + 0.08, 0.048, 0.25, white);
+              if (!recessed)
+                box(0, sill - 0.024, 0.045, w + 0.08, 0.048, 0.25, white);
               // Curtain count is independent of the window frame divisions.
               const key = id
                 .toLowerCase()
@@ -526,7 +547,6 @@ export function createHouse() {
     7.75,
     6.6,
     () => {
-      group("", -1.51, 0, 0, detail.ship, 2.3);
       group("", 0.72, 0, 0, () => detail.door(false));
     },
     [

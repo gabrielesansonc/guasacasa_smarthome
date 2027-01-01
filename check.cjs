@@ -131,3 +131,19 @@ for (const [name, width, sill, head] of [
   );
 }
 console.log("Shell, floor rise, treads and hall glazing OK");
+m.ground.updateMatrixWorld(true);
+const ship = find("Window ship"),
+  stairWindow = find("Stair window");
+assert.equal(ship.parent.parent, stairWindow.parent);
+assert.equal(ship.parent.position.y, stairWindow.userData.sill);
+assert.equal(ship.parent.position.x, stairWindow.position.x);
+for (const obj of [ship, stairWindow]) {
+  obj.traverse((o) => {
+    if (!o.geometry) return;
+    o.geometry.computeBoundingBox();
+    const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+    assert(b.min.x >= 4.425 - 1e-5, "Projection into stairwell");
+    if (obj === ship)
+      assert(b.max.x < 4.5 - stairWindow.position.z - 0.1, "Ship meets blind");
+  });
+}
