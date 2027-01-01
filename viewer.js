@@ -63,22 +63,32 @@ function btn(parent, label, fn, path, title = label) {
   return b;
 }
 const views = [
-  ["Overview", 0, 0, 0.65, 0.65, 16, 17, "10 m wide · Ground floor"],
-  ["Kitchen", 0, -2.83, 0.75, 5, 6.7, 6.7, "4.35 × 4.10 m"],
-  ["Dining", 0, -3.1, 0.65, 0.05, 6.6, 5.8, "Table · 1.12 × 4.25 m"],
-  ["Living", 0, 2.8, 0.75, 1, 5.6, 6.2, "Double-height space"],
-  ["Terrace", 0, 0, 0.55, -5.65, 6, 12, "10 × 3.30 m"],
-  ["Stairs", 0, 4, 1.42, -0.3, 6.9, 7, "17 steps · 3.10 m rise"],
-  ["Lifebuoy", 1, 2.64, 3.8, 5, 6.7, 6.7, "Bedroom · 4.90 × 4.10 m"],
-  ["Sailboat", 1, -2.65, 3.8, 5, 6.7, 6.7, "Bedroom · 4.90 × 4.10 m"],
-  ["Upper floor", 1, 0, 3.88, 4.6, 9.8, 13, "Two bedrooms · Gallery"],
-  ["Both floors", 2, 0, 1.75, 0.7, 10, 19, "3.10 m between floors"],
+  ["Overview", 0, 0, 0.7, 1, 19.8, 18.5, "9.15 × 13.30 m · Enclosed footprint"],
+  ["Kitchen", 0, -2.62, 0.9, 6.25, 7.5, 7.5, "3.50 × 4.95 m · Main bay"],
+  ["Dining", 0, -2.9, 0.7, 0, 7.4, 6.8, "Dining window · 3.71 × 1.95 m"],
+  ["Living", 0, 2.72, 1.3, 1.38, 6.3, 7.1, "Living + dining · 8.85 × 7.75 m"],
+  ["Terrace", 0, 0, 0.75, -6.34, 6.6, 11.7, "6.20 m clear between posts"],
+  ["Stairs", 0, 3.65, 1.78, -0.55, 7.4, 7, "0.90 m wide · 3.50 m rise"],
+  ["Lifebuoy", 1, 2.64, 4.3, 5.15, 7, 7, "Bedroom · 3.50 × 4.00 m"],
+  ["Sailboat", 1, -2.65, 4.3, 5.15, 7, 7, "Bedroom · 3.50 × 4.00 m"],
+  ["Bunk room", 0, 2.675, 1, 6.375, 7, 7, "Bedroom · 3.50 × 4.95 m"],
+  [
+    "Upper floor",
+    1,
+    -0.5,
+    4.2,
+    0,
+    19.4,
+    18,
+    "Two bedrooms · Gallery · Open terrace",
+  ],
+  ["Both floors", 2, 0, 2.55, 1, 18, 20, "3.50 m between floors"],
 ];
 const levels = ["Ground", "Upper", "Both"].map((s, i) =>
-  btn("nav", s, () => go(views[[0, 8, 9][i]])),
+  btn("nav", s, () => go(views[[0, 9, 10][i]])),
 );
 const rooms = views
-  .slice(0, 8)
+  .slice(0, 9)
   .map((v, i) => btn("#rooms", v[0], () => go(v), icons[Math.min(i, 6)]));
 const mode = $("#walls");
 let selected = null;
@@ -186,13 +196,46 @@ function go(v, instant = false, plan = false) {
       : name === "Stairs"
         ? [-1.4, 0.88, -0.65]
         : name === "Living"
-          ? [-0.85, 1.15, -1]
+          ? [-1.25, 0.47, -0.64]
           : name === "Kitchen"
             ? [-0.36, 1.65, -1]
             : name === "Both floors"
               ? [0.48, 0.76, -1]
               : [0.48, 1.34, -1]),
   ).normalize();
+  if (
+    !plan &&
+    ["Living TV", "Under-stair door", "Room door", "Window ship"].includes(name)
+  ) {
+    mode.value = "Auto";
+    direction.set(-1, 0.24, -0.2).normalize();
+    if (name === "Room door") {
+      direction.set(-0.32, 0.32, -1).normalize();
+      x = 1.41;
+      z = 3.825;
+      y = 1.14;
+    }
+    if (name === "Under-stair door") {
+      z = 0.595;
+      y = 1.03;
+    }
+    if (name === "Living TV") {
+      direction.set(-1, 0.13, 0.26).normalize();
+      y = 1.35;
+      w = 3.5;
+      h = 3;
+    }
+    if (name === "Window ship") {
+      y = 2.81;
+      w = 2.6;
+      h = 2.1;
+    }
+  }
+  if (name === "Upper terrace") {
+    x = -1;
+    y = 3.6;
+    z = -2.9;
+  }
   if (opening && !plan)
     direction
       .set(0, 0, -1)
@@ -205,7 +248,7 @@ function go(v, instant = false, plan = false) {
         (innerWidth * 0.9) / w,
         (innerHeight - (innerWidth < 890 ? 248 : 188)) / h,
       ) / 50;
-  if (v === views[0] || v === views[9])
+  if (v === views[0] || v === views[9] || v === views[10])
     zoom = Math.min(
       zoom,
       (innerHeight * 0.77) / 16 / 50,
@@ -255,12 +298,16 @@ btn(
 btn(
   "aside",
   "",
-  () => go(views[[0, 8, 9][floor]]),
+  () => go(views[[0, 9, 10][floor]]),
   "M3 4v6h6M3 10a9 9 0 1 1 1 7",
   "Reset view",
 );
 const input = $("input"),
   results = $("#results");
+function itemSize(o) {
+  const { width, sill, head } = o.userData;
+  return width.toFixed(2) + " × " + (head - sill).toFixed(2) + " m";
+}
 function search() {
   results.replaceChildren();
   let options = [
@@ -277,20 +324,28 @@ function search() {
           ? new T.Box3().setFromObject(o).getCenter(new T.Vector3()).y
           : p.y + (o.userData.deviceId ? 0 : 0.65),
         p.z,
-        curtain ? 3.9 : o.userData.opening ? 5 : 4.9,
-        curtain
-          ? Math.max(
-              3,
-              new T.Box3()
-                .setFromObject(o.parent)
-                .getSize(new T.Vector3())
-                .length(),
-            )
-          : o.userData.opening
-            ? 7.2
-            : 5,
+        o.name === "Upper terrace"
+          ? 14
+          : curtain
+            ? 3.9
+            : o.userData.opening
+              ? 5
+              : 4.9,
+        o.name === "Upper terrace"
+          ? 14
+          : curtain
+            ? Math.max(
+                3,
+                new T.Box3()
+                  .setFromObject(o.parent)
+                  .getSize(new T.Vector3())
+                  .length(),
+              )
+            : o.userData.opening
+              ? 7.2
+              : 5,
         o.userData.opening
-          ? "Estimated opening"
+          ? itemSize(o)
           : o.userData.deviceId
             ? curtain
               ? "Curtain · Not connected"
@@ -315,6 +370,7 @@ function search() {
         v[7] +
         ({
           Living: " sofa couch tv",
+          "Window ship": " boat sailboat stairs",
           Kitchen: " cabinets stove",
           Refrigerator: " fridge",
           "Upper floor": " hallway",

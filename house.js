@@ -1,15 +1,18 @@
+import { details } from "./details.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 // Metres. +Y up, +Z towards entrance, +X towards stairs.
 export const sizes = {
-  hall: [10, 7],
-  kitchen: [4.35, 4.1],
-  terrace: [10, 3.3],
+  shell: [9.15, 13.3],
+  hall: [8.85, 7.75],
+  kitchen: [3.5, 4.95],
+  terrace: [9.15, 4.09],
   bedrooms: [
-    [4.9, 4.1],
-    [4.9, 4.1],
+    [3.5, 4],
+    [3.5, 4],
   ],
-  rise: 3.1,
+  rise: 3.5,
+  stair: { treads: 19, going: 0.27, width: 0.9 },
   table: [1.12, 4.25],
   bed: [1.95, 2.05],
 };
@@ -187,12 +190,12 @@ export function createHouse() {
         walls.push(root);
         function solid(a, b, y, t) {
           if (b - a < 0.001 || t - y < 0.001) return;
-          box((a + b) / 2, (t + y) / 2, 0, b - a, t - y, 0.17, white);
+          box((a + b) / 2, (t + y) / 2, 0, b - a, t - y, 0.15, white);
           if (y === 0 && !base) {
             group("", 0, 0, 0, () => {
               low.push(root);
               root.userData.wallOutline = true;
-              box((a + b) / 2, 0.23, 0, b - a, 0.46, 0.17, white);
+              box((a + b) / 2, 0.23, 0, b - a, 0.46, 0.15, white);
               box((a + b) / 2, 0.47, 0, b - a, 0.02, 0.18, 0x8c7560);
             });
           }
@@ -219,8 +222,31 @@ export function createHouse() {
           const frame = 0xd7d9d5;
           if (id === "passage") continue;
           const slider = id === "Terrace doors";
-          group(id, u, 0, 0, () => {
+          const recessed = id === "Stair window";
+          // V-8 returns extend outwards. The inner sill is the top of the wall below.
+          const setback = recessed ? 0.45 : 0;
+          if (recessed) {
+            const depth = setback - 0.075;
+            const center = -0.075 - depth / 2;
+            for (const side of [-1, 1]) {
+              box(u + side * (w / 2 + 0.05), m, center, 0.1, h, depth, white);
+              box(
+                u,
+                m + side * (h / 2 + 0.05),
+                center,
+                w + 0.2,
+                0.1,
+                depth,
+                white,
+              );
+            }
+            group("", u, -0.145, 0, detail.ship, sill);
+          }
+          group(id, u, -setback, 0, () => {
             root.userData = {
+              width: w,
+              sill,
+              head,
               opening: true,
               floor: root.parent.parent === upper ? 1 : 0,
             };
@@ -238,7 +264,9 @@ export function createHouse() {
               }
               box(0, head + 0.045, 0.108, w + 0.21, 0.09, 0.09, steel);
             } else {
-              box(0, sill - 0.024, 0.045, w + 0.08, 0.048, 0.25, white);
+              if (!blind) return;
+              if (!recessed)
+                box(0, sill - 0.024, 0.045, w + 0.08, 0.048, 0.25, white);
               // Curtain count is independent of the window frame divisions.
               const key = id
                 .toLowerCase()
@@ -403,36 +431,74 @@ export function createHouse() {
       box(0, 0.87, -0.24, 0.49, 0.09, 0.05, col, 0.025);
     });
   }
-  function hammock(x, z, a) {
-    group("Hammock", x, z, a, () => {
-      shadow(0, 0, 2.9, 0.8);
-      for (let s of [-1, 1]) {
-        box(0.88 * s, 0.055, 0, 0.12, 0.11, 0.96, wood);
-        line([0.78 * s, 0.08, 0], [1.6 * s, 1.26, 0], 0.05, wood);
-      }
-      box(0, 0.11, 0, 1.65, 0.12, 0.1, wood);
-      let pts = [];
-      for (let i = 0; i <= 32; i++)
-        for (let j = 0; j <= 12; j++) {
-          let u = i / 16 - 1,
-            v = j / 6 - 1;
-          pts.push(
-            1.58 * u,
-            0.38 + 0.84 * u * u + 0.24 * v * v * (1 - u * u),
-            v * 0.48 * (1 - u * u),
-          );
+  function hammock(x, z, a, span = 0) {
+    group(
+      span
+        ? x < 0
+          ? "Dining terrace hammock"
+          : "Stair terrace hammock"
+        : "Indoor hammock",
+      x,
+      z,
+      a,
+      () => {
+        shadow(0, 0, span * 0.79 || 2.9, 0.8);
+        if (span) {
+          for (const side of [-1, 1]) {
+            let anchor = [(side * span) / 2, 1.76, 0];
+            mesh(new T.TorusGeometry(0.047, 0.011, 6, 16), steel, ...anchor);
+            for (let j = -4; j <= 4; j++)
+              line(anchor, [side * span * 0.39, 1.27, j * 0.017], 0.006, blue);
+            for (let j = -10; j < 10; j++) {
+              const curve = new T.CatmullRomCurve3(
+                [0, 0.5, 1].map((t) => {
+                  const u = (j + t) / 10;
+                  return new T.Vector3(
+                    span * 0.39 * u,
+                    0.67 + 0.6 * u * u - (t === 0.5 ? 0.12 : 0),
+                    side * 0.48 * (1 - 0.86 * u * u),
+                  );
+                }),
+              );
+              mesh(
+                new T.TubeGeometry(curve, 6, 0.008, 5, false),
+                blue,
+                0,
+                0,
+                0,
+              );
+            }
+          }
+        } else {
+          for (let s of [-1, 1]) {
+            box(0.88 * s, 0.055, 0, 0.12, 0.11, 0.96, wood);
+            line([0.78 * s, 0.08, 0], [1.6 * s, 1.26, 0], 0.05, wood);
+          }
+          box(0, 0.11, 0, 1.65, 0.12, 0.1, wood);
         }
-      let geo = new T.PlaneGeometry(1, 1, 12, 32);
-      geo.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
-      geo.computeVertexNormals();
-      mesh(
-        geo,
-        new T.MeshStandardMaterial({ color: blue, side: T.DoubleSide }),
-        0,
-        0,
-        0,
-      );
-    });
+        let pts = [];
+        for (let i = 0; i <= 32; i++)
+          for (let j = 0; j <= 12; j++) {
+            let u = i / 16 - 1,
+              v = j / 6 - 1;
+            pts.push(
+              (span * 0.39 || 1.58) * u,
+              (span ? 0.43 : 0.38) + 0.84 * u * u + 0.24 * v * v * (1 - u * u),
+              v * 0.48 * (1 - (span ? 0.86 : 1) * u * u),
+            );
+          }
+        let geo = new T.PlaneGeometry(1, 1, 12, 32);
+        geo.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
+        geo.computeVertexNormals();
+        mesh(
+          geo,
+          new T.MeshStandardMaterial({ color: blue, side: T.DoubleSide }),
+          0,
+          0,
+          0,
+        );
+      },
+    );
   }
   function tv(w) {
     box(0, 1.54, 0.13, w, w * 0.56, 0.078, black, 0.025);
@@ -443,40 +509,139 @@ export function createHouse() {
     box(x, 2.39, 0.308, 0.99, 0.04, 0.01, black);
   }
   const {
-    hall: [W, D],
-    kitchen: [K, L],
-    terrace: [tw, td],
     rise: H,
+    shell: [W, D],
+    terrace: [tw, td],
   } = sizes;
-  slab(0, -0.5, W, D);
-  slab(-5 + K / 2, 3 + L / 2, K, L);
-  slab(0, -4 - td / 2, tw, td);
-  slab(-1.85, 8.1, 2.45, 2);
-  // Separate clerestories and lower openings. Local offsets estimated from photos.
-  wall(-5, -0.5, R, 7, 2.95, () => {}, [
-    ["Dining window", 0.94, 3.42, 0.73, 2.48, 3, 0, 0.96],
+  const detail = details({
+    box,
+    mesh,
+    line,
+    cyl,
+    group,
+    shadow,
+    texture,
+    seat,
+    glass,
+    wood,
+    pale,
+    white,
+    steel,
+    black,
+    blue,
+  });
+  // A-04 rotated 180 degrees. Inner terrace face z=-4, rear face z=8.85.
+  // Horizontal openings are given in local wall coordinates.
+  slab(0, 2.35, W, D);
+  slab(0, -4.3 - td / 2, tw, td);
+  slab(-1.41, 10, 2.1, 2);
+  const gap = (x, w = 0.97) => ["passage", x, w, 0, 2.13];
+  const plain = (id, x, w, sill, h) => [id, x, w, sill, sill + h, 2, 0, 0];
+  wall(-4.5, -0.125, R, 7.75, 3.5, () => {}, [
+    ["Dining window", 1.32, 3.71, 0.84, 2.79, 3, 0, 0.96],
   ]);
-  wall(5, -0.5, -R, 7, 5.9, () => {}, [
-    ["Stair window", -1.53, 1.82, 1.94, 4.96, 1, 3.43, 0.97],
+  wall(
+    4.5,
+    -0.125,
+    -R,
+    7.75,
+    6.6,
+    () => {
+      group("", 0.72, 0, 0, () => detail.door(false));
+    },
+    [
+      ["Stair window", -1.51, 2.25, 2.3, 5.81, 1, 4.08, 0.97],
+      ["passage", 0.72, 0.83, 0, 2.02],
+    ],
+  );
+  group("", 4.5, 2.1, -R, detail.tvWall);
+  wall(
+    1.825,
+    3.825,
+    pi,
+    5.5,
+    3.2,
+    () => {
+      ac(1.9);
+      group("", 0.415, 0, 0, () => detail.door(true));
+      detail.art();
+    },
+    [gap(0.415)],
+  );
+  // V-1 fixed light plus three sliding leaves P-1.
+  wall(
+    0,
+    -4.075,
+    0,
+    W,
+    H,
+    () => {
+      for (const x of [-4.275, 3.3])
+        box(x, H / 2, -0.15, x < 0 ? 0.6 : 2.55, H, 0.15, white);
+    },
+    [["Terrace doors", -0.975, 6, 0, 3, 4]],
+  );
+
+  wall(-4.5, 6.375, R, 5.25, 3.2, () => {}, [
+    ["Kitchen window", 0.76, 2.25, 1.2, 3.2, 2, 0, 0.95],
   ]);
-  group("", 5, 1.15, -R, () => tv(1.95));
-  wall(2.18, 3, pi, 5.65, 2.95, () => ac(1.8), [
-    ["passage", -1.1, 0.88, 0, 2.18],
+  wall(4.5, 6.375, -R, 5.25, 3.2);
+  wall(0, 8.925, pi, W, 3.2, () => {}, [
+    plain("Bunk window", -2.22, 1.44, 1, 1.3),
+    ["Entry window", 0, 1.55, 1.6, 2.3, 2],
+    gap(1.41),
   ]);
-  wall(0, -4, 0, 10, 2.95, () => {}, [
-    ["Terrace doors", -0.96, 6.08, 0, 2.6, 5],
-  ]);
-  wall(-5, 5.05, R, L, 2.9, () => {}, [
-    ["Kitchen window", 0.32, 2.26, 1, 2.64, 2, 0, 0.95],
-  ]);
-  wall(-0.65, 5.05, -R, L, 2.9);
-  wall(-2.825, 7.1, pi, 4.35, 2.9, () => {}, [
-    ["Entry window", -1.85, 0.48, 1.36, 1.81],
-    ["passage", -1.025, 1, 0, 2.3],
-  ]);
-  fan("kitchen", "Kitchen fan", -2.75, 5.05, 2.79, 0.33, 0.69, 3, black);
-  fan("dining", "Dining fan", -2.62, -0.92, 5.9, 1.91, 1.03, 8, black);
-  fan("living", "Living fan", 2.26, -0.92, 5.9, 1.91, 1.03, 8, black);
+  wall(0.85, 6.375, R, 4.95, 3.2, () => {}, [gap(0.09, 0.77)]);
+  wall(-0.85, 7.45, -R, 2.8, 3.2);
+  wall(0, 5.975, 0, 1.7, 3.2);
+  wall(0, 4.9, R, 2, 3.2);
+  // A-07 paired concrete bunk platforms with a central ladder.
+  group("Bunk room", 2.675, 6.375, 0, () => {
+    for (const z of [-1.45, 1.45])
+      for (const y of [0.36, 1.75]) {
+        box(1, y - 0.055, z, 1.5, 0.11, 2, white);
+        box(1, y + 0.095, z, 1.43, 0.19, 1.94, blue, 0.045);
+        box(
+          1,
+          y + 0.223,
+          z + Math.sign(z) * 0.7,
+          0.92,
+          0.12,
+          0.425,
+          white,
+          0.05,
+        );
+      }
+    for (let i = 0; i < 7; i++)
+      box(1.55 - i * 0.12, 0.25 * (i + 1), 0, 0.26, 0.07, 0.75, wood);
+  });
+  function bathroom(name, x, z, width, depth, side) {
+    group(name, x, z, 0, () => {
+      const a = side * (width / 2 - 0.48),
+        b = depth / 2;
+      box(0, 0.006, 0, width, 0.012, depth, 0xdad9cd);
+      box(a, 0.04, 0, 0.92, 0.065, depth, white);
+      division(() =>
+        box(a - side * 0.46, 1.02, 0.3, 0.02, 2, depth - 0.6, glass),
+      );
+      box(-side * 1.595, 0.45, b - 0.26, 1.16, 0.88, 0.51, pale);
+      box(-side * 1.595, 0.91, b - 0.26, 0.57, 0.11, 0.39, white, 0.05);
+      const t = side * 0.68;
+      box(t, 0.48, b - 0.12, 0.41, 0.88, 0.215, white, 0.045);
+      box(t, 0.23, b - 0.43, 0.42, 0.45, 0.58, white, 0.14);
+    });
+    root.children.at(-1).userData.floor = root === upper ? 1 : 0;
+  }
+  group("Ground bathroom", 0, 7.45, 0, () => {
+    box(0, 0.04, 0.92, 1.55, 0.07, 0.95, white);
+    division(() => box(-0.3, 1, 0.45, 0.94, 2, 0.02, glass));
+    box(-0.5, 0.45, -0.95, 0.55, 0.88, 0.8, pale);
+    box(-0.5, 0.91, -0.95, 0.39, 0.11, 0.55, white, 0.05);
+    box(-0.47, 0.24, -0.04, 0.6, 0.48, 0.42, white, 0.12);
+  });
+  fan("kitchen", "Kitchen fan", -2.6, 6.2, 3.2, 0.33, 0.69, 3, black);
+  fan("dining", "Dining fan", -2.4, -0.92, 6.6, 1.91, 1.03, 8, black);
+  fan("living", "Living fan", 2.1, -0.92, 6.6, 1.91, 1.03, 8, black);
   for (const [id, x] of [
     ["Dining side", -2.66],
     ["Center", 0],
@@ -486,16 +651,16 @@ export function createHouse() {
       "terrace_" + id.toLowerCase().replace(" ", "_"),
       "Terrace fan · " + id,
       x,
-      -5.68,
-      2.83,
+      -6.34,
+      3.05,
       0.36,
       0.73,
       5,
       white,
     );
-  group("Entry", -1.8, 7.1, 0, () => {
+  group("Entry", -1.41, 8.925, 0, () => {
     division(() => {
-      box(0, 1.15, 0, 1, 2.3, 0.065, wood);
+      box(0, 1.065, 0, 0.97, 2.13, 0.065, wood);
       cyl(0.38, 1.12, 0.07, 0.022, 0.78, steel);
     });
     division(() => {
@@ -503,7 +668,7 @@ export function createHouse() {
       box(0, 2.52, 1.55, 2.45, 0.28, 0.4, 0xb6ab98);
     });
   });
-  group("Kitchen", -5, 3, 0, () => {
+  group("Kitchen", -4.425, 3.9, 0, () => {
     function cabinets(x, z, a, len, n, high = false) {
       group("", x, z, a, () => {
         for (let i = 0; i < n; i++) {
@@ -518,32 +683,33 @@ export function createHouse() {
         box(0, 0.9, 0, len, 0.055, 0.64, 0xb72232, 0.012);
       });
     }
-    cabinets(0.33, 2.05, R, 2.8, 5);
-    cabinets(1.255, 3.77, pi, 1.25, 3, true);
-    cabinets(1.51, 0.32, 0, 3, 5);
-    box(1.51, 0.93, 0.25, 3, 0.06, 0.91, 0xb72232, 0.02);
-    for (let x of [0.5, 1.5, 2.5]) {
+    cabinets(0.31, 2.475, R, 3.69, 6);
+    cabinets(0.965, 4.63, pi, 0.69, 2, true);
+    cabinets(2.285, 4.63, pi, 0.46, 1, true);
+    cabinets(1.265, 0.31, 0, 2.53, 4);
+    box(1.265, 0.93, 0.28, 2.53, 0.06, 0.73, 0xb72232, 0.02);
+    for (let x of [0.47, 1.29, 2.12]) {
       cyl(x, 0.37, -0.41, 0.036, 0.72, steel);
       cyl(x, 0.05, -0.41, 0.21, 0.05, white);
       cyl(x, 0.74, -0.41, 0.22, 0.08, white);
       cyl(x, 2.1, 0.22, 0.155, 0.21, red);
-      cyl(x, 2.55, 0.22, 0.008, 0.7, red);
+      cyl(x, 2.7, 0.22, 0.008, 1.0, red);
     }
-    box(0.34, 0.94, 1.74, 0.44, 0.03, 0.8, steel);
+    box(0.34, 0.94, 1.715, 0.44, 0.03, 0.8, steel);
     cyl(0.16, 1.09, 1.73, 0.022, 0.34, steel);
     box(0.25, 1.24, 1.73, 0.21, 0.03, 0.034, steel);
-    box(2.29, 0.46, 3.76, 0.75, 0.92, 0.64, steel);
-    box(2.29, 0.44, 3.43, 0.64, 0.56, 0.04, black);
-    box(2.29, 0.93, 3.76, 0.74, 0.025, 0.61, black);
+    box(1.68, 0.46, 4.625, 0.75, 0.92, 0.64, steel);
+    box(1.68, 0.44, 4.295, 0.64, 0.56, 0.04, black);
+    box(1.68, 0.93, 4.625, 0.74, 0.025, 0.61, black);
     for (let i of [-1, 1])
       for (let j of [-1, 1])
-        cyl(2.29 + 0.17 * i, 0.953, 3.76 + 0.14 * j, 0.1, 0.02, steel);
-    box(2.29, 1.72, 3.77, 0.84, 0.09, 0.6, steel);
-    box(2.29, 2.14, 3.9, 0.34, 0.8, 0.31, steel);
-    box(1.58, 1.1, 3.8, 0.53, 0.32, 0.43, black, 0.02);
-    box(4, 0.51, 2.85, 0.64, 1, 1.16, white, 0.03);
-    box(4, 1.15, 0.43, 0.64, 2.3, 0.82, pale);
-    group("Refrigerator", 3.94, 1.36, 0, () => {
+        cyl(1.68 + 0.17 * i, 0.953, 4.625 + 0.14 * j, 0.1, 0.02, steel);
+    box(1.68, 1.72, 4.63, 0.84, 0.09, 0.6, steel);
+    box(1.68, 2.14, 4.78, 0.34, 0.8, 0.31, steel);
+    box(0.965, 1.1, 4.63, 0.53, 0.32, 0.43, black, 0.02);
+    box(3.16, 0.51, 2.88, 0.64, 1, 1.16, white, 0.03);
+    box(4.02, 1.15, 0.43, 0.64, 2.3, 0.82, pale);
+    group("Refrigerator", 3.965, 1.36, 0, () => {
       box(0, 0.92, 0, 0.74, 1.84, 0.97, steel, 0.025);
       for (let i of [-1, 1]) {
         box(-0.38, 1.2, i * 0.24, 0.06, 1.23, 0.47, steel, 0.012);
@@ -553,7 +719,7 @@ export function createHouse() {
       box(0.05, 2.1, 0, 0.63, 0.45, 0.97, pale);
     });
   });
-  group("Dining table", -3.32, -0.31, 0, () => {
+  group("Dining table", -2.96, 0.0, 0, () => {
     let [w, d] = sizes.table;
     shadow(0, 0, w, d);
     legs(w - 0.22, d - 0.3, 0.75, wood);
@@ -567,16 +733,9 @@ export function createHouse() {
       chair(0, s * (d / 2 + 0.28), s > 0 ? pi : 0);
     }
   });
-  group("Living room", 2.65, 1.28, 0, () => {
-    seat(-1.3, 0, R, blue, wood, 3);
-    seat(0.32, -1.54, 0, red, black);
-    seat(0.65, 1.13, pi, red, black);
-    shadow(0, 0, 0.88, 1.62);
-    legs(0.6, 1.27, 0.38, wood);
-    box(0, 0.41, 0, 0.77, 0.07, 1.46, pale, 0.02);
-  });
-  hammock(0.28, -3.13, -0.08);
-  group("Round table", 2.67, -1.78, 0, () => {
+  group("Living room", 2.22, 2.01, 0, detail.living);
+  hammock(-0.14, -3.2, -0.08);
+  group("Round table", 2.21, -1.59, 0, () => {
     shadow(0, 0, 1.4, 1.4);
     cyl(0, 0.73, 0, 0.64, 0.06, white);
     cyl(0, 0.38, 0, 0.078, 0.72, white);
@@ -584,7 +743,7 @@ export function createHouse() {
     for (let a of [0, pi, -R, R])
       chair(-Math.sin(a) * 0.86, -Math.cos(a) * 0.86, a, blue);
   });
-  group("Terrace", 0, -5.65, 0, () => {
+  group("Terrace", 0, -6.345, 0, () => {
     seat(-0.2, 0.97, pi, red, pale, 3);
     seat(-0.62, -0.87, 0, red, pale);
     seat(0.28, -0.87, 0, red, pale);
@@ -593,79 +752,119 @@ export function createHouse() {
     box(-0.21, 0.36, 0, 1.25, 0.09, 0.67, wood);
     group("", -0.21, 0, 0, () => legs(1.08, 0.56, 0.34, wood));
     shadow(-0.21, 0, 1.3, 0.7);
-    for (let x of [-4.25, 4.25]) {
-      box(x, 1.4, -1.46, 0.35, 2.8, 0.37, pale);
-      hammock(x, -0.02, R);
-      box(x + 0.2, 1.48, -1.46, 0.04, 0.83, 0.31, quilt);
+    for (let x of [-4.325, 2.375]) {
+      box(x, 1.525, -1.795, 0.5, 3.05, 0.5, pale);
+      const hookX = x < 0 ? -4.06 : 2.27,
+        postX = x < 0 ? x + 0.21 : x,
+        dx = postX - hookX;
+      hammock(
+        (postX + hookX) / 2,
+        0.3025,
+        Math.atan2(3.655, dx),
+        Math.hypot(dx, 3.655),
+      );
+      box(x + 0.26, 1.48, -1.795, 0.04, 0.83, 0.31, quilt);
     }
     for (let j of [-1, 0, 1])
       line(
-        [2.67, 1.27, -0.49],
-        [2.67 + 0.49 * Math.sin(j * 2.1), 0, -0.49 + 0.49 * Math.cos(j * 2.1)],
+        [3.48, 1.27, -0.49],
+        [3.48 + 0.49 * Math.sin(j * 2.1), 0, -0.49 + 0.49 * Math.cos(j * 2.1)],
         0.023,
         black,
       );
-    line([2.67, 1.05, -0.18], [2.67, 1.57, -0.89], 0.103, black);
+    line([3.48, 1.05, -0.18], [3.48, 1.57, -0.89], 0.103, black);
   });
-  group("Stairs", 4.39, -2.86, 0, () => {
-    for (let i = 0; i < 17; i++) {
-      let h = (H * (i + 1)) / 17;
-      box(0, h - 0.057, i * 0.278, 1.18, 0.114, 0.28, oak);
+  const { treads, going, width } = sizes.stair,
+    run = treads * going;
+  group("Stairs", 3.975, 1.8 - run, 0, () => {
+    for (let i = 0; i < treads; i++) {
+      const y = (H * (i + 1)) / (treads + 1);
+      box(0, y - 0.05, (i + 0.5) * going, width, 0.1, going + 0.04, oak);
+      group("", 0, i * going - 0.013, 0, () =>
+        box(0, y + 0.001, 0, width, 0.003, 0.014, 0x886548),
+      );
     }
     division(() => {
-      for (let i = 0; i <= 4; i++)
-        cyl(-0.55, 0.64 + (H * i) / 4, (4.73 * i) / 4, 0.025, 1.04, steel);
-      line([-0.55, 1.14, 0], [-0.55, H + 1.14, 4.73], 0.034, steel);
-      box(-0.55, H / 2 + 0.63, 2.365, 0.016, 0.92, 5.65, glass).rotation.x =
-        -Math.atan(H / 4.73);
+      for (let i = 0; i <= 6; i++)
+        cyl(-0.42, 0.5 + (H * i) / 6, (run * i) / 6, 0.021, 1, steel);
+      line([-0.42, 1, 0], [-0.42, H + 1, run], 0.029, steel);
+      box(
+        -0.42,
+        H / 2 + 0.54,
+        run / 2,
+        0.016,
+        0.78,
+        Math.hypot(run, H),
+        glass,
+      ).rotation.x = -Math.atan(H / run);
     });
   });
   root = upper;
   upper.position.y = H;
-  slab(0, 5.05, 10, 4.1);
-  slab(0, 2.44, 10, 1.12);
+  slab(0, 5.4, W, 7.2);
   division(() => {
-    box(-0.62, 0.55, 1.92, 8.66, 1.06, 0.025, glass);
-    box(-0.62, 1.1, 1.92, 8.66, 0.05, 0.05, steel);
-    for (let i = 0; i < 7; i++)
-      cyl(-4.92 + 1.43 * i, 0.55, 1.92, 0.024, 1.1, steel);
-    box(-2.83, 0.87, 1.92, 0.52, 0.53, 0.085, blue, 0.02);
+    box(-0.45, 0.45, 1.82, 7.95, 0.9, 0.025, glass);
+    box(-0.45, 0.92, 1.82, 7.95, 0.045, 0.045, steel);
+    for (let i = 0; i <= 7; i++)
+      cyl(-4.425 + (7.95 * i) / 7, 0.46, 1.82, 0.022, 0.92, steel);
+    box(-2.83, 0.7, 1.82, 0.52, 0.53, 0.085, blue, 0.02);
   });
-  wall(0, 7.1, pi, 10, 2.8);
-  for (let s of [-1, 1]) {
+  wall(0, 8.925, pi, W, 2.9, () => {}, [
+    plain("Lifebuoy bath rear window", -2.93, 1, 1.35, 0.7),
+    plain("Sailboat bath rear window", 2.93, 1, 1.35, 0.7),
+  ]);
+  wall(0, 8.075, R, 1.55, 2.9);
+  wall(0, 3.575, R, 0.85, 2.9);
+  wall(0, 5.575, 0, 1.55, 2.9);
+  for (const s of [-1, 1]) {
+    const label = s === 1 ? "Lifebuoy" : "Sailboat";
+    wall(s * 4.5, 8.075, -s * R, 1.55, 2.9, () => {}, [
+      plain(label + " bath side window", 0, 1.55, 1.35, s === 1 ? 0.96 : 1.16),
+    ]);
+    wall(s * 2.25, 7.225, 0, 4.5, 2.9, () => {}, [gap(-s * 1.79, 0.77)]);
+    bathroom(label + " bathroom", s * 2.25, 8.075, 4.35, 1.55, s);
+    wall(s * 0.85, 5.575, -s * R, 3.15, 2.9, () => {}, [gap(-0.89, 0.77)]);
+    wall(s * 0.425, 4, 0, 0.85, 2.9);
+    // Wardrobe shelves along the closed side of each walk-in.
+    for (const y of [0.32, 1.86])
+      box(-s * 0.53, y, 5.575 - 0.785 * s, 0.47, 0.055, 1.36, pale);
     wall(
-      5 * s,
-      5.05,
+      s * 4.5,
+      5.15,
       -s * R,
-      4.1,
-      2.8,
+      4.3,
+      2.9,
       () => {},
       s === 1
-        ? [["Lifebuoy window", 0.12, 1.87, 0.8, 2.42, 1, 0, 0.95]]
-        : [["Sailboat window", 0.02, 2.68, 0.12, 2.48, 2, 1.04]],
+        ? [["Lifebuoy window", 0.11, 1.8, 0.8, 2.31, 2, 0, 0.95]]
+        : [["Sailboat window", -0.465, 2.25, 0.05, 2.51, 2, 1.01]],
     );
     if (s === -1)
-      wall(-5, 2.49, R, 1.02, 2.8, () => {}, [
-        ["Gallery window", 0, 0.85, 0.14, 2.48],
+      wall(-4.5, 2.4, R, 1.2, 2.9, () => {}, [
+        ["Gallery window", -0.025, 0.97, 0, 2.13],
       ]);
+    else wall(4.5, 2.4, -R, 1.2, 2.9);
     fan(
       s === 1 ? "lifebuoy" : "sailboat",
-      s === 1 ? "Lifebuoy fan" : "Sailboat fan",
-      s * 2.56,
-      4.98,
-      2.8,
+      label + " fan",
+      s * 2.675,
+      5.15,
+      2.9,
       0.4,
       0.72,
       5,
       wood,
     );
-    wall(3.86 * s, 3, 0, 2.28, 2.8);
-    group("", 3.86 * s, 3, 0, () => tv(1.22));
-    wall(1.1 * s, 3, 0, 1.1, 2.8, () => ac(0));
+    group("", s * 3.16, 3.075, 0, () => tv(1.22));
+    group("", s * 0.85, s > 0 ? 6.34 : 4.85, s * R, () => ac(0));
+    division(() => {
+      box(s * 0.975, 1.065, 3.635, 0.06, 2.13, 0.97, wood);
+      cyl(s * 1.045, 1, 4, 0.028, 0.1, steel);
+    });
     group(
       s === 1 ? "Lifebuoy bedroom" : "Sailboat bedroom",
-      2.73 * s,
-      5.86,
+      2.675 * s,
+      5.99,
       pi,
       () => {
         let [w, d] = sizes.bed;
@@ -714,42 +913,54 @@ export function createHouse() {
       },
     );
   }
-  wall(0, 5.05, R, 4.1, 2.8);
-  for (let s of [-1, 1]) {
+  wall(
+    0,
+    3.075,
+    0,
+    W,
+    2.9,
+    () => {
+      mesh(new T.TorusGeometry(0.36, 0.043, 8, 32), wood, 0, 1.5, -0.12);
+      for (let i = 0; i < 4; i++)
+        box(0, 1.5, -0.12, 1, 0.04, 0.04, wood).rotation.z = (i * pi) / 4;
+    },
+    [gap(-1.41), gap(1.41)],
+  );
+  // Open terrace above the covered patio and return to the gallery door.
+  group("Upper terrace", -1.275, -6.55, 0, () => {
+    slab(0, 0, 8.6, 4.5);
+    slab(-3.8, 5.9, 1, 7.3);
     division(() => {
-      box(s * 1.7, 1.08, 3.46, 0.065, 2.16, 0.91, wood);
-      cyl(s * 1.76, 1, 3.82, 0.032, 0.1, steel);
-      box(s * 2.185, 2.48, 3, 1.07, 0.64, 0.15, white);
+      box(0, 0.55, -2.23, 8.6, 1.1, 0.025, glass);
+      box(4.28, 0.55, 0, 0.025, 1.1, 4.5, glass);
+      box(-4.28, 0.55, 5.9, 0.025, 1.1, 7.3, glass);
+      box(-4.28, 0.55, 0, 0.025, 1.1, 4.5, glass);
     });
-  }
-  wall(0, 3, 0, 1.1, 2.8, () => {
-    mesh(new T.TorusGeometry(0.36, 0.043, 8, 32), wood, 0, 1.5, 2.88);
-    for (let i = 0; i < 4; i++)
-      box(0, 1.5, 2.88, 1, 0.04, 0.04, wood).rotation.z = (i * pi) / 4;
   });
+  root.children.at(-1).userData.floor = 1;
   const highWindows = new T.Group();
   ground.add(highWindows);
   root = highWindows;
-  highWindows.position.y = 2.95;
+  highWindows.position.y = 3.5;
   wall(
     0,
-    -4,
+    -4.075,
     0,
-    10,
-    2.95,
+    W,
+    3.1,
     () => {},
-    [["Terrace upper window", -0.96, 6, 0.29, 2.86, 3, 0, 0.96]],
-    0.001,
+    [["Terrace upper window", -0.975, 6, 0.2, 3.1, 3, 0, 0.96]],
+    0.00001,
   );
   wall(
-    -5,
-    -1.05,
+    -4.5,
+    -1.1,
     R,
-    5.9,
-    2.95,
+    5.8,
+    3.1,
     () => {},
-    [["Dining upper window", 0.53, 4.26, 0.29, 2.86, 3, 0, 0.96]],
-    0.001,
+    [["Dining upper window", 0.25, 4.7, 0.2, 3.1, 3, 0, 0.96]],
+    0.00001,
   );
   return {
     ground,
