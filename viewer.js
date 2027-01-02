@@ -215,6 +215,8 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   selectDevice(deviceOf(hit?.object) || null);
 });
 
+const wholeHouseZoom = () =>
+  Math.min((innerHeight * 0.77) / 16, (innerWidth * 0.89) / 17) / 50;
 function go(v, instant = false) {
   current = v;
   const [name, floor, x, y, z, h, w] = v;
@@ -238,11 +240,7 @@ function go(v, instant = false) {
         (innerHeight - 160) / h,
       ) / 50;
   if (v === views[0] || v === views[9] || v === views[10])
-    zoom = Math.min(
-      zoom,
-      (innerHeight * 0.77) / 16 / 50,
-      (innerWidth * 0.89) / 17 / 50,
-    );
+    zoom = Math.min(zoom, wholeHouseZoom());
   anim = {
     start: performance.now(),
     from: controls.target.clone(),
@@ -301,8 +299,31 @@ function paintSky() {
 paintSky();
 setInterval(paintSky, 60000);
 document.addEventListener("visibilitychange", paintSky);
-controls.addEventListener("start", () => (anim = null));
-controls.addEventListener("change", () => (dirty = true));
+// The title shows at rest with the whole house in view. It fades while the
+// house is being moved and stays away while zoomed in.
+let gesturing = false,
+  playing = false,
+  rest;
+controls.addEventListener("start", () => {
+  anim = null;
+  gesturing = true;
+  clearTimeout(rest);
+});
+controls.addEventListener("change", () => {
+  dirty = true;
+  if (gesturing) playing = true;
+});
+controls.addEventListener("end", () => {
+  gesturing = false;
+  clearTimeout(rest);
+  rest = setTimeout(() => (playing = false), 1200);
+});
+function updateTitle() {
+  $("h1").classList.toggle(
+    "away",
+    playing || camera.zoom > wholeHouseZoom() * 1.25,
+  );
+}
 function frame(t) {
   requestAnimationFrame(frame);
   if (anim) {
@@ -322,6 +343,7 @@ function frame(t) {
       dirty = true;
     }
   controls.update();
+  updateTitle();
   if (dirty) {
     model.cut(camera, wallMode);
     if (selected) {
